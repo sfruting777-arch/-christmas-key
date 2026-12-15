@@ -13,7 +13,7 @@ func path_x(z):
 	return 4.0*sin(z*0.14)
 
 func ground(x,z):
-	var d = abs(x-path_x(z))
+	var d = abs(x-path_x(z))*smoothstep(6.0,11.0,Vector2(x-2.58,z-5.0).length())
 	var rim = smoothstep(44.0,74.0,max(abs(x),abs(z)))
 	return rim*(15+3*sin(x*0.18)+4*cos(z*0.23+x*0.09))+0.22*smoothstep(1.15,2.1,d)+0.055*sin(x*2.2+z)*sin(z*1.3)+0.46*sin(z*0.21)+smoothstep(2.0,8.0,d)*(1.7+sin(x*0.48+z*0.19)+0.72*cos(z*0.65-x*0.21)+0.18*sin(x*1.6+z))
 
@@ -89,7 +89,8 @@ func make_needles():
 	needles.roughness = 0.94
 	needles.vertex_color_use_as_albedo = true
 
-func fir():
+var tips = []
+func fir(festive=false):
 	var s = SurfaceTool.new()
 	s.begin(Mesh.PRIMITIVE_TRIANGLES)
 	s.set_material(needles)
@@ -102,6 +103,8 @@ func fir():
 		var root = Vector3.UP*(1.22+8.1*f)
 		var drop = rng.randf_range(0.32,0.59)-0.39*f
 		var slope = rng.randf_range(-0.32,0.32)
+		if festive:
+			tips.append(root+length_b*(v*0.98-Vector3.UP*(drop+0.035)))
 		for strip in 4:
 			for k in 4:
 				for uv in [Vector2(0,0),Vector2(0,1),Vector2(1,1),Vector2(0,0),Vector2(1,1),Vector2(1,0)]:
@@ -159,12 +162,12 @@ func _ready():
 	cam.environment = env
 	add_child(cam)
 	cam.position = point(path_x(33),33)+Vector3.UP*1.7
-	cam.rotation = Vector3(-0.085,-0.23,0)
+	cam.rotation = Vector3(0.035,-0.23,0)
 	var sun = DirectionalLight3D.new()
 	add_child(sun)
 	sun.rotation_degrees = Vector3(-16,161,0)
 	sun.light_color = Color("ffd4a1")
-	sun.light_energy = 1.85
+	sun.light_energy = 1.48
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 48
 	var s = SurfaceTool.new()
@@ -195,6 +198,8 @@ func _ready():
 		for j in range(-14,15):
 			var x = i*4+rng.randf_range(-1.4,1.4)
 			var z = j*4+rng.randf_range(-1.4,1.4)
+			if Vector2(x-2.58,z-5.0).length()<9.0:
+				continue
 			if abs(x-path_x(z)) < 4.6 and abs(z)<48:
 				continue
 			var scale_factor = rng.randf_range(0.53,1.55)
@@ -211,6 +216,7 @@ func _ready():
 	trunk.radial_segments = 7
 	trunk.material = StandardMaterial3D.new()
 	trunk.material.albedo_color = Color("392932")
+	holiday_tree(trunks)
 	batch(trunk,trunks)
 	for group in trees:
 		batch(meshes[group.y],trees[group])
@@ -272,7 +278,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   04      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   05      %d FPS" % Engine.get_frames_per_second()
 
 func lanterns():
 	var brass = StandardMaterial3D.new()
@@ -291,6 +297,8 @@ func lanterns():
 		var z = 28.0-11*i
 		if z < -44:
 			z += 88
+		if z == 6.0:
+			continue
 		sites.append(point(path_x(z)+(2.12 if i%2==0 else -2.12),z))
 	for part in [[0.43,1.34,0.076,0.052,iron],[0.13,0.44,0.17,0.11,iron],[0.38,0.055,0.13,0.13,brass],[1.02,0.13,0.07,0.20,brass],[1.12,0.075,0.205,0.18,iron],[1.34,0.38,0.134,0.186,glass],[1.56,0.06,0.245,0.24,brass],[1.67,0.18,0.25,0.055,iron],[1.71,0.145,0.234,0.066,cap],[1.81,0.09,0.066,0.022,brass]]:
 		var mesh = CylinderMesh.new()
@@ -316,8 +324,81 @@ func lanterns():
 		var light = OmniLight3D.new()
 		light.position = p+Vector3.UP*1.34
 		light.light_color = Color("ff983e")
-		light.light_energy = 5.2
+		light.light_energy = 2.85
 		light.omni_range = 5.4
 		light.omni_attenuation = 1.25
 		add_child(light)
 	batch(bars,frames)
+
+func holiday_tree(trunks):
+	var base_pos = point(2.58,5.0)
+	var stretch = Vector3(2.4,1.85,2.4)
+	var crowns = []
+	for angle in [0.0,2.18,4.16]:
+		var b = Basis(Vector3.UP,angle).scaled(stretch)
+		crowns.append(Transform3D(b,base_pos))
+	trunks.append(Transform3D(crowns[0].basis,base_pos+Vector3.UP*3.85*stretch.y))
+	batch(fir(true),crowns)
+	var bulbs = []
+	var red = []
+	var gold = []
+	for pose in crowns:
+		for j in tips.size():
+			var p = pose*tips[j]
+			if j%5==1:
+				var group = red if j%2 else gold
+				group.append(Transform3D(Basis.IDENTITY,p-Vector3.UP*0.12))
+			else:
+				bulbs.append(Transform3D(Basis.IDENTITY,p))
+	for k in 3:
+		var orb = SphereMesh.new()
+		orb.radius = 0.058 if k==0 else 0.145
+		orb.height = orb.radius*2
+		orb.radial_segments = 10
+		orb.rings = 5
+		var mat = StandardMaterial3D.new()
+		mat.albedo_color = Color(["ffdf91","b7192b","f9ae39"][k])
+		mat.metallic = 0.42 if k else 0.0
+		mat.roughness = 0.22
+		mat.emission_enabled = true
+		mat.emission = mat.albedo_color
+		mat.emission_energy_multiplier = 4.0 if k==0 else 0.16
+		orb.material = mat
+		batch(orb,[bulbs,red,gold][k])
+	var glow = QuadMesh.new()
+	glow.size = Vector2.ONE*0.82
+	var tex = GradientTexture2D.new()
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5,0.5)
+	tex.fill_to = Vector2(1.0,0.5)
+	tex.gradient = Gradient.new()
+	tex.gradient.offsets = PackedFloat32Array([0,0.28,1])
+	tex.gradient.colors = PackedColorArray([Color(1,0.72,0.25,0.88),Color(1,0.5,0.13,0.25),Color(1,0.4,0.1,0)])
+	var halo = StandardMaterial3D.new()
+	halo.albedo_texture = tex
+	halo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	halo.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	halo.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	halo.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	glow.material = halo
+	batch(glow,bulbs)
+	var star = SurfaceTool.new()
+	star.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in 10:
+		var a = Vector3.UP.rotated(Vector3.BACK,TAU*j/10)*(0.95 if j%2==0 else 0.43)
+		var b = Vector3.UP.rotated(Vector3.BACK,TAU*(j+1)/10)*(0.43 if j%2==0 else 0.95)
+		for side in [-1,1]:
+			triangle(star,a,b,Vector3.BACK*0.29*side,Color("ffcc58") if j%2 else Color("fff4ae"))
+	var top = finish(star)
+	var shine = top.surface_get_material(0)
+	shine.emission_enabled = true
+	shine.emission = Color("ffb637")
+	shine.emission_energy_multiplier = 1.6
+	batch(top,[Transform3D(Basis.IDENTITY,base_pos+Vector3.UP*17.57)])
+	for j in 4:
+		var light = OmniLight3D.new()
+		light.position = base_pos+Vector3(0,2.5,3.6).rotated(Vector3.UP,j*PI/2)
+		light.light_color = Color("ffaf53")
+		light.light_energy = 4.2
+		light.omni_range = 6.5
+		add_child(light)
