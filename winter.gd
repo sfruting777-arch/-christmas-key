@@ -14,7 +14,8 @@ func path_x(z):
 
 func ground(x,z):
 	var d = abs(x-path_x(z))
-	return 0.17*smoothstep(1.15,2.1,d)+0.055*sin(x*2.2+z)*sin(z*1.3)+0.46*sin(z*0.21)+smoothstep(2.0,8.0,d)*(1.7+sin(x*0.48+z*0.19)+0.72*cos(z*0.65-x*0.21)+0.18*sin(x*1.6+z))
+	var rim = smoothstep(44.0,74.0,max(abs(x),abs(z)))
+	return rim*(15+3*sin(x*0.18)+4*cos(z*0.23+x*0.09))+0.22*smoothstep(1.15,2.1,d)+0.055*sin(x*2.2+z)*sin(z*1.3)+0.46*sin(z*0.21)+smoothstep(2.0,8.0,d)*(1.7+sin(x*0.48+z*0.19)+0.72*cos(z*0.65-x*0.21)+0.18*sin(x*1.6+z))
 
 func point(x,z):
 	return Vector3(x,ground(x,z),z)
@@ -99,16 +100,17 @@ func fir():
 		var w = v.cross(Vector3.UP)
 		var length_b = (0.24+2.25*pow(1.0-f,0.8))*rng.randf_range(0.67,1.18)
 		var root = Vector3.UP*(1.22+8.1*f)
-		var drop = rng.randf_range(0.28,0.55)-0.53*f
-		for side in [-1,1]:
-			var slope = rng.randf_range(0.38,1.12)
+		var drop = rng.randf_range(0.32,0.59)-0.39*f
+		var slope = rng.randf_range(-0.32,0.32)
+		for strip in 4:
 			for k in 4:
 				for uv in [Vector2(0,0),Vector2(0,1),Vector2(1,1),Vector2(0,0),Vector2(1,1),Vector2(1,0)]:
 					var t = (k+uv.y)*0.25
-					var offset = (uv.x-0.5)*0.65
-					var height = -drop*t-0.10*sin(t*PI)-abs(offset)*0.34+side*slope*offset
-					s.set_uv(Vector2(uv.x,t))
-					s.set_normal((Vector3.UP-w*side*slope+v*drop).normalized())
+					var u = (strip+uv.x)*0.25
+					var offset = (u-0.5)*0.71
+					var height = -drop*t-0.10*sin(t*PI)-offset*offset*1.85+slope*offset
+					s.set_uv(Vector2(u,t))
+					s.set_normal((Vector3.UP-w*(slope-3.7*offset)+v*drop).normalized())
 					s.set_color(Color.WHITE.darkened(0.39*(1.0-t)))
 					s.add_vertex(root+length_b*(t*v+w*offset+Vector3.UP*height))
 	s.index()
@@ -147,7 +149,7 @@ func _ready():
 	env.sky.sky_material = sky_mat
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("9ebae6")
-	env.ambient_light_energy = 0.66
+	env.ambient_light_energy = 0.52
 	env.fog_enabled = true
 	env.fog_density = 0.010
 	env.fog_sky_affect = 0.06
@@ -157,7 +159,7 @@ func _ready():
 	cam.environment = env
 	add_child(cam)
 	cam.position = point(path_x(33),33)+Vector3.UP*1.7
-	cam.rotation = Vector3(-0.09,-0.24,0)
+	cam.rotation = Vector3(-0.085,-0.23,0)
 	var sun = DirectionalLight3D.new()
 	add_child(sun)
 	sun.rotation_degrees = Vector3(-16,161,0)
@@ -167,8 +169,8 @@ func _ready():
 	sun.directional_shadow_max_distance = 48
 	var s = SurfaceTool.new()
 	s.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in range(-100,100):
-		for j in range(-100,100):
+	for i in range(-152,152):
+		for j in range(-152,152):
 			var x = i*0.5
 			var z = j*0.5
 			var a = point(x,z)
@@ -189,11 +191,11 @@ func _ready():
 	snowfall()
 	var meshes = [fir(),fir(),fir()]
 	var trunks = []
-	for i in range(-12,13):
-		for j in range(-12,13):
+	for i in range(-14,15):
+		for j in range(-14,15):
 			var x = i*4+rng.randf_range(-1.4,1.4)
 			var z = j*4+rng.randf_range(-1.4,1.4)
-			if abs(x-path_x(z)) < 4.6:
+			if abs(x-path_x(z)) < 4.6 and abs(z)<48:
 				continue
 			var scale_factor = rng.randf_range(0.53,1.55)
 			var basis_tree = Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*scale_factor)
@@ -212,6 +214,7 @@ func _ready():
 	batch(trunk,trunks)
 	for group in trees:
 		batch(meshes[group.y],trees[group])
+	lanterns()
 	var layer = CanvasLayer.new()
 	add_child(layer)
 	layer.add_child(hud)
@@ -269,4 +272,52 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   03      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   04      %d FPS" % Engine.get_frames_per_second()
+
+func lanterns():
+	var brass = StandardMaterial3D.new()
+	brass.albedo_color = Color("885126")
+	brass.metallic = 0.55
+	var iron = StandardMaterial3D.new()
+	iron.albedo_color = Color("302631")
+	var glass = StandardMaterial3D.new()
+	glass.emission_enabled = true
+	glass.emission = Color("ffab43")
+	glass.emission_energy_multiplier = 3.4
+	var cap = StandardMaterial3D.new()
+	cap.albedo_color = Color("e2edff")
+	var sites = []
+	for i in 8:
+		var z = 28.0-11*i
+		if z < -44:
+			z += 88
+		sites.append(point(path_x(z)+(2.12 if i%2==0 else -2.12),z))
+	for part in [[0.43,1.34,0.076,0.052,iron],[0.13,0.44,0.17,0.11,iron],[0.38,0.055,0.13,0.13,brass],[1.02,0.13,0.07,0.20,brass],[1.12,0.075,0.205,0.18,iron],[1.34,0.38,0.134,0.186,glass],[1.56,0.06,0.245,0.24,brass],[1.67,0.18,0.25,0.055,iron],[1.71,0.145,0.234,0.066,cap],[1.81,0.09,0.066,0.022,brass]]:
+		var mesh = CylinderMesh.new()
+		mesh.height = part[1]
+		mesh.bottom_radius = part[2]
+		mesh.top_radius = part[3]
+		mesh.material = part[4]
+		mesh.radial_segments = 8
+		var poses = []
+		for p in sites:
+			poses.append(Transform3D(Basis.IDENTITY,p+Vector3.UP*part[0]))
+		batch(mesh,poses)
+	var bars = CylinderMesh.new()
+	bars.height = 0.41
+	bars.top_radius = 0.012
+	bars.bottom_radius = 0.012
+	bars.material = iron
+	var frames = []
+	for p in sites:
+		for j in 6:
+			var b = Basis(Vector3.UP,j*TAU/6)
+			frames.append(Transform3D(b*Basis(Vector3.FORWARD,0.13),p+b*Vector3(0.167,1.34,0)))
+		var light = OmniLight3D.new()
+		light.position = p+Vector3.UP*1.34
+		light.light_color = Color("ff983e")
+		light.light_energy = 5.2
+		light.omni_range = 5.4
+		light.omni_attenuation = 1.25
+		add_child(light)
+	batch(bars,frames)
