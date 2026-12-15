@@ -43,44 +43,99 @@ func batch(mesh,poses):
 	n.multimesh = m
 	add_child(n)
 
+var needles = StandardMaterial3D.new()
+
+func stroke(img,a,b,r,col):
+	var count_steps = maxi(1,ceili(a.distance_to(b)))
+	for i in range(count_steps+1):
+		var p = Vector2i(a.lerp(b,float(i)/count_steps))
+		if p.x>=r and p.x<384-r and p.y>=r and p.y<512-r:
+			if r==0:
+				img.set_pixelv(p,col)
+			else:
+				img.fill_rect(Rect2i(p.x-r,p.y-r,2*r+1,2*r+1),col)
+
+func make_needles():
+	var img = Image.create(384,512,false,Image.FORMAT_RGBA8)
+	stroke(img,Vector2(192,0),Vector2(192,490),4,Color("483727"))
+	for i in 58:
+		var t = i/58.0
+		var start = Vector2(192,8+t*434)
+		var side = 1 if i%2==0 else -1
+		var end = start+Vector2(side*(20+125*sin(PI*(0.2+0.8*t)))*rng.randf_range(0.6,1.0),rng.randf_range(48,104)*(1.0-t*0.68))
+		var axis = (end-start).normalized()
+		stroke(img,start,end,2,Color("173933"))
+		for j in 95:
+			var p = start.lerp(end,rng.randf())
+			var direction = axis.rotated(rng.randf_range(-1.23,1.23))
+			var col = Color("10292a").lerp(Color("527566"),rng.randf())
+			stroke(img,p,p+direction*rng.randf_range(9,28),j%2,col)
+		if rng.randf()<0.83:
+			var mid = start.lerp(end,rng.randf_range(0.45,0.93))
+			for j in 22:
+				var p = start.lerp(mid,rng.randf())
+				var radius = rng.randi_range(6,15)
+				for dy in range(-radius,radius+1):
+					var width = sqrt(radius*radius-dy*dy)
+					var c = Color("edf3ff").lerp(Color("8da6c2"),smoothstep(-1.0,1.0,float(dy)/radius))
+					var row = Rect2i(int(p.x-width),int(p.y+dy),int(width*2)+1,1)
+					img.fill_rect(row.intersection(Rect2i(0,0,384,512)),c)
+	img.generate_mipmaps()
+	needles.albedo_texture = ImageTexture.create_from_image(img)
+	needles.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	needles.alpha_scissor_threshold = 0.38
+	needles.cull_mode = BaseMaterial3D.CULL_DISABLED
+	needles.roughness = 0.94
+	needles.vertex_color_use_as_albedo = true
+
 func fir():
 	var s = SurfaceTool.new()
 	s.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for j in 110:
-		var f = j/110.0
-		var y = 0.85+8.55*f
-		var a = j*2.39996+rng.randf_range(-0.22,0.22)
+	s.set_material(needles)
+	for j in 124:
+		var f = j/124.0
+		var a = j*2.39996+rng.randf_range(-0.24,0.24)
 		var v = Vector3(cos(a),0,sin(a))
 		var w = v.cross(Vector3.UP)
-		var length_b = (0.18+2.35*pow(1.0-f,0.78))*rng.randf_range(0.64,1.15)
-		var previous = []
-		var dark = Color("143837").lightened(rng.randf()*0.05)
-		var snow = Color("dae5f3").darkened(rng.randf()*0.12)
-		for k in 6:
-			var t = k/5.0
-			var center = Vector3.UP*y+length_b*(v*t+Vector3.UP*(0.24-0.62*t+0.34*t*t*t))
-			var width = length_b*(0.04+0.18*sin(PI*pow(t,0.8)))*rng.randf_range(0.8,1.18)
-			var ring = []
-			for b in 7:
-				var ang = TAU*b/7
-				var q = center+w*sin(ang)*width+Vector3.UP*cos(ang)*width*0.74
-				if b==3 or b==4:
-					q.y -= width*rng.randf_range(0.0,0.72)
-				ring.append(q)
-			if k>0:
-				for b in 7:
-					var c = (b+1)%7
-					var color = snow if b in [0,1,5,6] else dark
-					triangle(s,previous[b],ring[b],ring[c],color)
-					triangle(s,previous[b],ring[c],previous[c],color)
-				for side in [-1,1]:
-					var edge = ring[2 if side==1 else 5]
-					for m in 3:
-						var needle = edge+width*(v*rng.randf()+side*w*rng.randf_range(0.2,0.7)-Vector3.UP*rng.randf_range(0.45,1.3))
-						triangle(s,edge,needle,center-v*width*0.55,dark)
-			previous = ring
+		var length_b = (0.24+2.25*pow(1.0-f,0.8))*rng.randf_range(0.67,1.18)
+		var root = Vector3.UP*(1.22+8.1*f)
+		var drop = rng.randf_range(0.28,0.55)-0.53*f
+		for side in [-1,1]:
+			var slope = rng.randf_range(0.38,1.12)
+			for k in 4:
+				for uv in [Vector2(0,0),Vector2(0,1),Vector2(1,1),Vector2(0,0),Vector2(1,1),Vector2(1,0)]:
+					var t = (k+uv.y)*0.25
+					var offset = (uv.x-0.5)*0.65
+					var height = -drop*t-0.10*sin(t*PI)-abs(offset)*0.34+side*slope*offset
+					s.set_uv(Vector2(uv.x,t))
+					s.set_normal((Vector3.UP-w*side*slope+v*drop).normalized())
+					s.set_color(Color.WHITE.darkened(0.39*(1.0-t)))
+					s.add_vertex(root+length_b*(t*v+w*offset+Vector3.UP*height))
 	s.index()
-	return finish(s)
+	return s.commit()
+
+var snow_transforms: Array[Transform3D] = []
+var flakes = MultiMeshInstance3D.new()
+func snowfall():
+	var shape = SphereMesh.new()
+	shape.radius = 0.013
+	shape.height = 0.026
+	shape.radial_segments = 5
+	shape.rings = 2
+	var mat = StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color("eef6ff")
+	shape.material = mat
+	var m = MultiMesh.new()
+	m.transform_format = MultiMesh.TRANSFORM_3D
+	m.mesh = shape
+	m.instance_count = 900
+	for i in m.instance_count:
+		var p = Vector3(rng.randf_range(-10,10),rng.randf_range(-6,6),rng.randf_range(-10,10))
+		snow_transforms.append(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*rng.randf_range(0.32,1.0)),p))
+	flakes.multimesh = m
+	flakes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(flakes)
 
 func _ready():
 	rng.seed = 1912
@@ -94,10 +149,10 @@ func _ready():
 	env.ambient_light_color = Color("9ebae6")
 	env.ambient_light_energy = 0.66
 	env.fog_enabled = true
-	env.fog_density = 0.015
+	env.fog_density = 0.010
 	env.fog_sky_affect = 0.06
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.fog_light_color = Color("8797b4")
+	env.fog_light_color = Color("667993")
 	env.fog_sun_scatter = 0.0
 	cam.environment = env
 	add_child(cam)
@@ -105,9 +160,9 @@ func _ready():
 	cam.rotation = Vector3(-0.09,-0.24,0)
 	var sun = DirectionalLight3D.new()
 	add_child(sun)
-	sun.rotation_degrees = Vector3(-11,161,0)
+	sun.rotation_degrees = Vector3(-16,161,0)
 	sun.light_color = Color("ffd4a1")
-	sun.light_energy = 1.45
+	sun.light_energy = 1.85
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 48
 	var s = SurfaceTool.new()
@@ -130,6 +185,8 @@ func _ready():
 	land.material_override = shader
 	add_child(land)
 	var trees = {}
+	make_needles()
+	snowfall()
 	var meshes = [fir(),fir(),fir()]
 	var trunks = []
 	for i in range(-12,13):
@@ -202,4 +259,14 @@ func _process(dt):
 	p.z = clamp(p.z,-46,46)
 	p.y = ground(p.x,p.z)+1.7
 	cam.position = p
-	fps.text = "WINTER   /   02      %d FPS" % Engine.get_frames_per_second()
+	var clock = Time.get_ticks_msec()*0.001
+	var m = flakes.multimesh
+	for i in m.instance_count:
+		var tr = snow_transforms[i]
+		var p0 = tr.origin
+		p0.y -= dt*(0.38+0.11*(i%6))
+		p0.x += dt*(0.21+0.36*sin(clock+i))
+		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
+		snow_transforms[i] = tr
+		m.set_instance_transform(i,tr)
+	fps.text = "WINTER   /   03      %d FPS" % Engine.get_frames_per_second()

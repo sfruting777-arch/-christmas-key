@@ -1,6 +1,6 @@
 config_version=5
 [application]
-config/name="The Christmas Key 02"
+config/name="The Christmas Key 03"
 run/main_scene="res://Winter.tscn"
 [display]
 window/size/viewport_width=1280
