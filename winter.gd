@@ -171,7 +171,7 @@ func _ready():
 	cam.environment = env
 	add_child(cam)
 	cam.position = point(path_x(33),33)+Vector3.UP*1.7
-	cam.rotation = Vector3(0.035,-0.23,0)
+	cam.rotation = Vector3(0.035,-0.43,0)
 	var sun = DirectionalLight3D.new()
 	add_child(sun)
 	sun.rotation_degrees = Vector3(-16,161,0)
@@ -294,7 +294,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   06      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   07      %d FPS" % Engine.get_frames_per_second()
 
 func lanterns():
 	var brass = StandardMaterial3D.new()
@@ -313,6 +313,13 @@ func lanterns():
 		var z = 28.0-11*i
 		if z < -44:
 			z += 88
+		if i == 0:
+			var keeper = preload("res://keeper.gd").new()
+			keeper.name = "Keeper"
+			keeper.position = point(path_x(z)+3.32,z)
+			keeper.rotation.y = -1.03
+			add_child(keeper)
+			continue
 		if z == 6.0:
 			continue
 		sites.append(point(path_x(z)+(3.32 if i%2==0 else -3.32),z))

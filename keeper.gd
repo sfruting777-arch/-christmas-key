@@ -1,0 +1,123 @@
+extends Node3D
+
+var head = Node3D.new()
+var lamp = Node3D.new()
+var eyes = []
+var mats = {}
+var time = 0.0
+var glow = OmniLight3D.new()
+
+func part(parent, pos, size, tint, taper = -1.0):
+	var n = MeshInstance3D.new()
+	if taper < 0:
+		var m = SphereMesh.new()
+		m.radius = 1
+		m.height = 2
+		m.radial_segments = 18
+		m.rings = 10
+		n.mesh = m
+	else:
+		var m = CylinderMesh.new()
+		m.bottom_radius = 1
+		m.top_radius = taper
+		m.height = 2
+		m.radial_segments = 16
+		n.mesh = m
+	if not mats.has(tint):
+		var mat = StandardMaterial3D.new()
+		mat.albedo_color = Color(tint)
+		mat.roughness = 0.8
+		if tint == "e9ad48":
+			mat.metallic = 0.43
+			mat.roughness = 0.31
+		if tint == "fff1ae":
+			mat.emission_enabled = true
+			mat.emission = Color("ffb547")
+			mat.emission_energy_multiplier = 3
+		mats[tint] = mat
+	n.material_override = mats[tint]
+	n.position = pos
+	n.scale = size
+	parent.add_child(n)
+	return n
+
+func rod(parent,a,b,r,tint):
+	var n = part(parent,(a+b)*0.5,Vector3(r,a.distance_to(b)*0.5,r),tint,1.0)
+	n.quaternion = Quaternion(Vector3.UP,(b-a).normalized())
+
+func _ready():
+	var coat = "981936"
+	var gold = "e9ad48"
+	var boot = "2b1d29"
+	var fur = "a26849"
+	var pink = "e29a87"
+	var cream = "ffe2bd"
+	part(self,Vector3(0,-0.12,0),Vector3(0.58,0.22,0.48),"e1edff")
+	part(self,Vector3(0,0.55,0),Vector3(0.253,0.235,0.21),coat,0.68)
+	part(self,Vector3(0,0.34,0),Vector3(0.258,0.018,0.215),gold,0.98)
+	part(self,Vector3(0,0.47,0),Vector3(0.24,0.036,0.201),boot,0.976)
+	part(self,Vector3(0,0.47,0.2),Vector3(0.055,0.039,0.012),gold)
+	part(self,Vector3(0,0.78,0),Vector3(0.203,0.055,0.18),gold)
+	add_child(head)
+	head.position = Vector3(0,1.002,0.02)
+	part(head,Vector3.ZERO,Vector3(0.292,0.265,0.258),fur)
+	for side in [-1,1]:
+		part(self,Vector3(side*0.114,0.26,0),Vector3(0.084,0.115,0.09),boot,1.0)
+		part(self,Vector3(side*0.114,0.156,0.046),Vector3(0.102,0.081,0.162),boot)
+		for j in 3:
+			part(self,Vector3(side*0.068,0.55+0.082*j,0.185-0.012*j),Vector3.ONE*0.019,gold)
+		var shoulder = Vector3(side*0.19,0.70,0)
+		var hand = Vector3(0.405,0.80,0.22) if side==1 else Vector3(-0.285,0.445,0.07)
+		rod(self,shoulder,hand,0.076,coat)
+		rod(self,shoulder.lerp(hand,0.72),shoulder.lerp(hand,0.88),0.082,gold)
+		part(self,shoulder,Vector3(0.107,0.048,0.10),gold)
+		part(self,hand,Vector3.ONE*0.074,pink)
+		var ear = Vector3(side*0.241,0.172,-0.038)
+		part(head,ear,Vector3(0.173,0.176,0.085),fur)
+		part(head,ear+Vector3(0,0,0.044),Vector3(0.133,0.14,0.056),pink)
+		var eye = Node3D.new()
+		eye.position = Vector3(side*0.126,0.046,0.221)
+		head.add_child(eye)
+		eyes.append(eye)
+		part(eye,Vector3.ZERO,Vector3(0.047,0.061,0.037),"170e19")
+		part(eye,Vector3(-0.012,0.023,0.031),Vector3.ONE*0.012,"ffffff")
+		part(head,Vector3(side*0.065,-0.069,0.244),Vector3(0.113,0.091,0.117),cream)
+		for j in 3:
+			rod(head,Vector3(0.09*side,-0.065,0.321),Vector3(0.29*side,-0.13+0.056*j,0.354),0.003,cream)
+	part(head,Vector3(0,-0.026,0.351),Vector3(0.055,0.039,0.04),"43212d")
+	part(head,Vector3(0,0.294,0),Vector3(0.152,0.081,0.14),coat,1.08)
+	part(head,Vector3(0,0.237,0),Vector3(0.173,0.017,0.175),gold,1.0)
+	part(head,Vector3(0,0.317,0.148),Vector3.ONE*0.032,gold)
+	var prev = Vector3(0,0.39,-0.15)
+	for i in range(1,19):
+		var t = i/18.0
+		var next = Vector3(-0.59*t,0.39-0.25*sin(t*2.6),-0.15-0.27*sin(t*PI))
+		rod(self,prev,next,0.021-0.012*t,pink)
+		prev = next
+	add_child(lamp)
+	lamp.position = Vector3(0.405,0.80,0.22)
+	for side in [-1,1]:
+		rod(lamp,Vector3.ZERO,Vector3(side*0.092,-0.151,0),0.009,gold)
+	for i in 6:
+		var axis = Vector3(cos(i*TAU/6),0,sin(i*TAU/6))
+		rod(lamp,axis*0.102-Vector3.UP*0.39,axis*0.102-Vector3.UP*0.19,0.009,boot)
+	part(lamp,Vector3(0,-0.29,0),Vector3(0.093,0.10,0.093),"fff1ae",1.0)
+	part(lamp,Vector3(0,-0.161,0),Vector3(0.133,0.039,0.133),gold,0.36)
+	part(lamp,Vector3(0,-0.406,0),Vector3(0.107,0.022,0.107),gold,1.12)
+	glow.position = Vector3(0,-0.285,0.1)
+	glow.omni_range = 4.2
+	glow.light_color = Color("ffb155")
+	lamp.add_child(glow)
+
+func _process(delta):
+	time += delta
+	var camera = get_viewport().get_camera_3d()
+	if camera:
+		var p = to_local(camera.global_position)
+		var weight = 1.0-smoothstep(4.5,8.0,p.length())
+		head.rotation.y = lerp_angle(head.rotation.y,clampf(atan2(p.x,p.z),-0.98,0.98)*weight,1.0-exp(-5.0*delta))
+		head.rotation.x = -0.24*weight+0.04*sin(time*2)
+	for e in eyes:
+		e.scale.y = 0.06+0.94*smoothstep(0.0,0.105,abs(fmod(time,3.8)-2.2))
+	lamp.rotation.z = 0.115*sin(time*2.3)
+	glow.light_energy = 0.94+0.055*sin(time*4.2)
