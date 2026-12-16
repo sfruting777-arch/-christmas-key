@@ -166,7 +166,10 @@ func snowfall():
 	flakes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(flakes)
 
+var footsteps = preload("res://snow_steps.gd").new()
+
 func _ready():
+	add_child(footsteps)
 	rng.seed = 1912
 	var sky_mat = ShaderMaterial.new()
 	sky_mat.shader = preload("res://dusk.gdshader")
@@ -178,10 +181,14 @@ func _ready():
 	env.ambient_light_color = Color("9ebae6")
 	env.ambient_light_energy = 0.52
 	env.fog_enabled = true
-	env.fog_density = 0.010
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_depth_begin = 20.0
+	env.fog_depth_end = 108.0
+	env.fog_depth_curve = 1.35
+	env.fog_density = 0.62
 	env.fog_sky_affect = 0.06
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.fog_light_color = Color("667993")
+	env.fog_light_color = Color("879dbb")
 	env.fog_sun_scatter = 0.0
 	cam.environment = env
 	add_child(cam)
@@ -313,6 +320,7 @@ func _process(dt):
 	p.x = clamp(p.x,-46,46)
 	p.z = clamp(p.z,-46,46)
 	p.y = ground(p.x,p.z)+1.7
+	footsteps.advance(Vector2(p.x-cam.position.x,p.z-cam.position.z).length())
 	cam.position = p
 	var clock = Time.get_ticks_msec()*0.001
 	var m = flakes.multimesh
@@ -324,7 +332,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   18      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   19      %d FPS" % Engine.get_frames_per_second()
 
 func lanterns():
 	var model_cache = {}
