@@ -3,7 +3,7 @@ extends Node
 var world
 var button: Button
 var ornament: Node3D
-var laugh_clip: AudioStreamWAV
+var laugh_clip: AudioStream
 var laugh: AudioStreamPlayer3D
 var close_shot: Transform3D
 const APPROACH_TIME = 2.25
@@ -47,7 +47,7 @@ func setup(w,hud: Control):
 	hud.add_child(button)
 	button.hide()
 	button.pressed.connect(begin)
-	laugh_clip = preload("res://thief_laugh.gd").create()
+	laugh_clip = AudioStreamOggVorbis.load_from_file("res://thief_laugh.ogg")
 	notice = Label.new()
 	hud.add_child(notice)
 	notice.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
