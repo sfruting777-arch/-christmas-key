@@ -115,17 +115,18 @@ func make_key():
 	var tool = SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	tool.set_material(metal)
-	# The open curve, crossbar and downward chevron reproduce the approved emblem.
+	# Taller open curve follows the approved emblem without added crossbars.
 	var curve = Curve3D.new()
-	curve.add_point(Vector3(-0.13,0.255,0),Vector3.ZERO,Vector3(-0.19,0.20,0))
-	curve.add_point(Vector3(0.025,0.525,0),Vector3(-0.23,0.015,0),Vector3(0.245,-0.008,0))
-	curve.add_point(Vector3(0.115,0.255,0),Vector3(0.19,0.13,0),Vector3(-0.09,-0.065,0))
-	curve.add_point(Vector3(0,0.105,0),Vector3(0,0.085,0))
+	curve.bake_interval=0.002
+	curve.add_point(Vector3(-0.145,0.385,0),Vector3.ZERO,Vector3(-0.115,0.145,0))
+	curve.add_point(Vector3(0.015,0.705,0),Vector3(-0.18,0,0),Vector3(0.18,0,0))
+	curve.add_point(Vector3(0.185,0.405,0),Vector3(0.125,0.145,0),Vector3(-0.06,-0.09,0))
+	curve.add_point(Vector3(0,0.105,0),Vector3(0,0.125,0))
+	curve.add_point(Vector3(0,-0.078,0))
 	var points = []
 	for i in 65:
 		points.append(curve.sample_baked(curve.get_baked_length()*i/64.0,true))
-	key_tube(tool,points,0.036)
-	key_tube(tool,[Vector3(0,0.105,0),Vector3(0,0.018,0)],0.030)
+	key_tube(tool,points,0.038)
 	key_tube(tool,[Vector3(-0.1,0.025,0),Vector3(0,-0.078,0),Vector3(0.1,0.025,0)],0.033)
 	key_tube(tool,[Vector3(0,-0.078,0),Vector3(0,-0.57,0)],0.026)
 	for y in [-0.44,-0.51]:
@@ -142,32 +143,33 @@ func make_key():
 func key_tube(destination,points,radius):
 	var tool=SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Broad front and back faces, narrow sides and a bevel around each edge.
+	var depth=radius*0.60
+	var bevel=radius*0.23
+	var profile=[Vector2(radius,depth-bevel),Vector2(radius-bevel,depth),Vector2(-radius+bevel,depth),Vector2(-radius,depth-bevel),Vector2(-radius,-depth+bevel),Vector2(-radius+bevel,-depth),Vector2(radius-bevel,-depth),Vector2(radius,-depth+bevel)]
 	var rings=[]
-	var normals=[]
+	var sideways_axes=[]
 	for i in points.size():
 		var tangent=(points[mini(i+1,points.size()-1)]-points[maxi(i-1,0)]).normalized()
 		var sideways=tangent.cross(Vector3.BACK).normalized()
+		sideways_axes.append(sideways)
 		var ring=[]
-		var normal_ring=[]
-		for j in 16:
-			var angle=TAU*j/16.0
-			var normal=sideways*cos(angle)+Vector3.BACK*sin(angle)
-			ring.append(points[i]+normal*radius)
-			normal_ring.append(normal)
+		for section in profile:
+			ring.append(points[i]+sideways*section.x+Vector3.BACK*section.y)
 		rings.append(ring)
-		normals.append(normal_ring)
 	for i in range(points.size()-1):
-		for j in 16:
-			var k=(j+1)%16
+		for j in profile.size():
+			var k=(j+1)%profile.size()
+			var edge=(profile[k]-profile[j]).normalized()
+			var normal=Vector2(edge.y,-edge.x)
 			for corner in [Vector2i(i,j),Vector2i(i+1,j),Vector2i(i+1,k),Vector2i(i,j),Vector2i(i+1,k),Vector2i(i,k)]:
-				tool.set_normal(normals[corner.x][corner.y])
+				tool.set_normal(sideways_axes[corner.x]*normal.x+Vector3.BACK*normal.y)
 				tool.add_vertex(rings[corner.x][corner.y])
-	# Flat end faces avoid decorative beads at every stroke endpoint.
 	for end in [0,points.size()-1]:
 		var outward=(points[0]-points[1]).normalized() if end==0 else (points[-1]-points[-2]).normalized()
-		for j in 16:
+		for j in profile.size():
 			var a=rings[end][j]
-			var b=rings[end][(j+1)%16]
+			var b=rings[end][(j+1)%profile.size()]
 			if (a-points[end]).cross(b-points[end]).dot(outward)<0:
 				var swap=a
 				a=b
