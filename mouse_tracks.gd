@@ -31,7 +31,7 @@ func prepare(w):
 	batch.use_custom_data = true
 	batch.mesh = tool.commit()
 	batch.instance_count = CAPACITY
-	batch.custom_aabb = AABB(Vector3(-12,-5,3),Vector3(24,15,46))
+	batch.custom_aabb = AABB(Vector3(-12,-5,-46),Vector3(24,15,56))
 	multimesh = batch
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ages.resize(CAPACITY)

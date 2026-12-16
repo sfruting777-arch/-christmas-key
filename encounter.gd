@@ -135,10 +135,10 @@ func begin():
 	close_shot = aim(detail_center+Vector3(.23,.045,1.42),detail_center)
 	# Pull just far enough back to see the princess raise her arm.
 	shot = aim(Vector3(4.12,height+1.61,8.76),Vector3(3.05,height+1.45,6.56))
-	landing = world.point(3.78,7.63)
-	waiting = world.point(3.67,9.25)
-	mouse_shot = aim(Vector3(5.05,height+1.37,10.2),Vector3(3.53,height+.78,7.92))
-	escape_shot = aim(Vector3(5.02,waiting.y+1.12,10.70),waiting+Vector3.UP*.30)
+	landing = world.point(4.17,6.55)
+	waiting = world.point(4.84,5.88)
+	mouse_shot = aim(Vector3(5.82,height+1.36,8.65),Vector3(4.06,height+.73,6.57))
+	escape_shot = aim(Vector3(6.28,waiting.y+1.12,7.42),waiting+Vector3.UP*.30)
 	phase = 0
 	time = 0.0
 
@@ -221,7 +221,7 @@ func advance(dt: float):
 			princess.finish_reach()
 			# Restore player control facing the direction of the chase, not the tree.
 			turn_from = princess.rotation.y
-			chase_yaw = atan2(world.path_x(waiting.z+1.0)-waiting.x,1.0)
+			chase_yaw = atan2(waiting.x-stage.x,waiting.z-stage.z)
 			world.orbit_yaw = chase_yaw+PI
 			return_from = world.cam.transform
 			return_fov = world.cam.fov

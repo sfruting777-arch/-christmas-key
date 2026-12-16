@@ -1,6 +1,6 @@
 extends Node
 
-const END_Z = 42.0
+const END_Z = -42.0
 const SAMPLE = .25
 const LEAD = 2.40
 const MAX_DISTANCE = 4.8
@@ -13,6 +13,8 @@ var distances = PackedFloat32Array()
 var progress = 0.0
 var segment = 0
 var previous_player = Vector3.ZERO
+var previous_progress = 0.0
+var start_segment = 0
 var active = false
 var arrived = false
 var wait_time = 0.0
@@ -29,14 +31,36 @@ func setup(w,actor,footprints,label):
 func build_route(start: Vector3):
 	route.clear()
 	distances.clear()
-	route.append(start)
+	# The princess approaches from +Z. The mouse now goes around the east
+	# side of the Christmas tree and continues into the unvisited -Z forest.
+	var approach = world.princess.position
+	route.append(approach)
 	distances.append(0.0)
-	var z = start.z+SAMPLE
-	while z<END_Z:
-		var blend = smoothstep(0.0,2.4,z-start.z)
-		var x = lerpf(start.x,world.path_x(z),blend)
-		append_point(world.point(x,z))
-		z+=SAMPLE
+	var steps = maxi(1,ceili(Vector2(start.x-approach.x,start.z-approach.z).length()/SAMPLE))
+	for i in range(1,steps+1):
+		var p = approach.lerp(start,float(i)/steps)
+		append_point(world.point(p.x,p.z))
+	start_segment = route.size()-1
+	var guides = PackedVector3Array([
+		approach,start,world.point(4.98,4.45),world.point(4.25,2.8),
+		world.point(2.25,1.05),world.point(world.path_x(-1.0),-1.0),
+		world.point(world.path_x(-3.0),-3.0)
+	])
+	# Smooth the corners around the tree and merge into the existing path.
+	for i in range(1,guides.size()-2):
+		var a = guides[i-1]
+		var b = guides[i]
+		var c = guides[i+1]
+		var d = guides[i+2]
+		var count = maxi(4,ceili(b.distance_to(c)/SAMPLE))
+		for j in range(1,count+1):
+			var t = float(j)/count
+			var p = b.cubic_interpolate(c,a,d,t)
+			append_point(world.point(p.x,p.z))
+	var z = -1.0-SAMPLE
+	while z>END_Z:
+		append_point(world.point(world.path_x(z),z))
+		z-=SAMPLE
 	append_point(world.point(world.path_x(END_Z),END_Z))
 
 func append_point(p: Vector3):
@@ -47,9 +71,10 @@ func append_point(p: Vector3):
 
 func begin():
 	build_route(mouse.position)
-	progress = 0.0
-	segment = 0
+	segment = start_segment
+	progress = distances[segment]
 	previous_player = world.princess.position
+	previous_progress = player_projection(previous_player).x
 	active = true
 	arrived = false
 	wait_time = 0.0
@@ -62,14 +87,23 @@ func heading() -> float:
 	var b = route[mini(segment+1,route.size()-1)]
 	return atan2(b.x-a.x,b.z-a.z)
 
-func player_progress(p: Vector3) -> float:
-	if p.z<route[0].z:
-		return p.z-route[0].z
-	var index = clampi(floori((p.z-route[0].z)/SAMPLE),0,route.size()-2)
-	var a = route[index]
-	var b = route[index+1]
-	var t = clampf((p.z-a.z)/maxf(b.z-a.z,.0001),0,1)
-	return lerpf(distances[index],distances[index+1],t)
+func player_projection(p: Vector3) -> Vector2:
+	# Project onto nearby route segments, including the diagonal bypass.
+	var best = INF
+	var at = previous_progress
+	var q = Vector2(p.x,p.z)
+	for i in route.size()-1:
+		if absf(p.z-route[i].z)>5.0:
+			continue
+		var a = Vector2(route[i].x,route[i].z)
+		var b = Vector2(route[i+1].x,route[i+1].z)
+		var d = b-a
+		var t = clampf((q-a).dot(d)/maxf(d.length_squared(),.000001),0,1)
+		var error = q.distance_squared_to(a+d*t)
+		if error<best:
+			best = error
+			at = lerpf(distances[i],distances[i+1],t)
+	return Vector2(at,sqrt(best))
 
 func advance(dt: float):
 	if notice_time>0.0:
@@ -79,13 +113,15 @@ func advance(dt: float):
 	if not active:
 		return
 	var p: Vector3 = world.princess.position
-	var current_progress = player_progress(p)
-	var player_step = current_progress-player_progress(previous_player)
+	var projection = player_projection(p)
+	var current_progress = projection.x
+	var player_step = current_progress-previous_progress
+	previous_progress = current_progress
 	var travelled = Vector2(p.x-previous_player.x,p.z-previous_player.z).length()
 	previous_player = p
 	var gap = progress-current_progress
 	var distance = Vector2(mouse.position.x-p.x,mouse.position.z-p.z).length()
-	var on_path = absf(p.x-world.path_x(p.z))<2.55
+	var on_path = projection.y<2.55
 	var speed = travelled/maxf(dt,.001)
 	var forward_speed = player_step/maxf(dt,.001)
 	var target = minf(distances[distances.size()-1],current_progress+LEAD)
