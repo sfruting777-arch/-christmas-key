@@ -179,3 +179,14 @@ func sling_key(key: Node3D, fraction: float):
 		strapped = true
 		harness.show()
 
+
+
+func look_back(amount: float):
+	if running or not loaded:
+		return
+	var bone = skeleton.find_bone("mixamorig_Head")
+	var parent = skeleton.get_bone_parent(bone)
+	var neutral = skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
+	var axis = (skeleton.get_bone_global_pose(parent).basis.inverse()*Vector3.UP).normalized()
+	skeleton.set_bone_pose_rotation(bone,(Quaternion(axis,-amount)*neutral).normalized())
+	skeleton.force_update_all_bone_transforms()

@@ -1,6 +1,10 @@
 extends Node
 
 var world
+var chase
+var tracks
+var turn_from = 0.0
+var chase_yaw = 0.0
 var button: Button
 var ornament: Node3D
 var laugh_clip: AudioStream
@@ -74,6 +78,19 @@ func setup(w,hud: Control):
 	notice.add_theme_constant_override("shadow_offset_y",2)
 	notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	notice.hide()
+	tracks = preload("res://mouse_tracks.gd").new()
+	tracks.name = "MouseTracks"
+	world.add_child(tracks)
+	tracks.prepare(world)
+	chase = preload("res://mouse_chase.gd").new()
+	chase.name = "MouseChase"
+	add_child(chase)
+	chase.setup(world,mouse,tracks,notice)
+
+func after_player(dt: float):
+	if chase != null:
+		chase.advance(dt)
+	nearby(dt)
 
 func captures(p: Vector2) -> bool:
 	return button != null and button.visible and button.get_global_rect().has_point(p)
@@ -193,13 +210,19 @@ func advance(dt: float):
 	elif phase == 5:
 		var t = clampf(time/1.20,0,1)
 		var p = landing.lerp(waiting,t)
+		var original = mouse.position
 		mouse.position = world.point(p.x,p.z)
+		tracks.travel(original,mouse.position)
 		mouse.rotation.y = atan2(waiting.x-landing.x,waiting.z-landing.z)
 		world.cam.transform = mouse_shot.interpolate_with(escape_shot,smooth_fraction(t))
 		if t>=1:
 			mouse.set_running(false)
 			mouse.rotation.y = atan2(waiting.x-landing.x,waiting.z-landing.z)
 			princess.finish_reach()
+			# Restore player control facing the direction of the chase, not the tree.
+			turn_from = princess.rotation.y
+			chase_yaw = atan2(world.path_x(waiting.z+1.0)-waiting.x,1.0)
+			world.orbit_yaw = chase_yaw+PI
 			return_from = world.cam.transform
 			return_fov = world.cam.fov
 			world.update_princess_camera(0.0)
@@ -211,8 +234,10 @@ func advance(dt: float):
 		var t = smooth_fraction(time/1.15)
 		world.cam.transform = return_from.interpolate_with(return_cam,t)
 		world.cam.fov = lerpf(return_fov,start_fov,t)
+		princess.rotation.y = lerp_angle(turn_from,chase_yaw,t)
 		if time>=1.15:
 			completed = true
 			active = false
+			chase.begin()
 			notice.hide()
 			world.hud.queue_redraw()
