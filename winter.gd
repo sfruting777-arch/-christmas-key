@@ -425,7 +425,7 @@ func _process(dt):
 		else:
 			update_princess(move,dt)
 			if encounter != null:
-				encounter.nearby()
+				encounter.nearby(dt)
 	else:
 		var p = cam.position+Vector3(move.x,0,move.y).rotated(Vector3.UP,cam.rotation.y)*dt*5
 		p.x = clamp(p.x,-46,46)
@@ -443,7 +443,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   59      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   60      %d FPS" % Engine.get_frames_per_second()
 
 
 func update_princess(move: Vector2,dt: float):

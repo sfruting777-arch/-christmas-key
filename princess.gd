@@ -203,7 +203,7 @@ func play_reach():
 				reach.track_set_key_value(track,k,q.slerp(raised,weight).normalized())
 		animation_player.get_animation_library("").add_animation("Reach",reach)
 	walking = false
-	animation_player.speed_scale = 1.0
+	animation_player.speed_scale = 0.58
 	animation_player.play("Reach",.16)
 
 func finish_reach():

@@ -2,6 +2,16 @@ extends Node
 
 var world
 var button: Button
+var ornament: Node3D
+var laugh_clip: AudioStreamWAV
+var laugh: AudioStreamPlayer3D
+var close_shot: Transform3D
+const APPROACH_TIME = 2.25
+const DETAIL_HOLD = 3.0
+const REFRAME_TIME = 0.95
+const REACH_TIME = 2.15
+const CLOSE_FOV = 40.0
+const REACH_FOV = 49.0
 var notice: Label
 var active = false
 var completed = false
@@ -16,6 +26,7 @@ var start_cam: Transform3D
 var start_fov = 75.0
 var shot: Transform3D
 var mouse_shot: Transform3D
+var escape_shot: Transform3D
 var flight_start = Vector3.ZERO
 var landing = Vector3.ZERO
 var waiting = Vector3.ZERO
@@ -26,32 +37,17 @@ var return_fov = 55.0
 func setup(w,hud: Control):
 	world = w
 	stage = world.point(3.05,6.99)
-	var ornament = world.get_node_or_null("NutcrackerOrnament")
+	ornament = world.get_node_or_null("NutcrackerOrnament")
 	if ornament == null:
 		return
 	key = ornament.figure.get_node_or_null("ChristmasKey")
 	if key == null:
 		return
-	button = Button.new()
-	button.text = "Взять ключ"
-	button.add_theme_font_size_override("font_size",26)
-	button.add_theme_color_override("font_color",Color("fff3d5"))
-	for mode in ["normal","hover","pressed","focus"]:
-		var style = StyleBoxFlat.new()
-		style.bg_color = Color(0.12,0.19,0.27,.89) if mode != "pressed" else Color(0.30,0.24,0.18,.96)
-		style.border_color = Color("eac88a")
-		style.set_border_width_all(2)
-		style.set_corner_radius_all(18)
-		button.add_theme_stylebox_override(mode,style)
+	button = preload("res://encounter_marker.gd").new()
 	hud.add_child(button)
-	button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	button.offset_left = -325
-	button.offset_top = -190
-	button.offset_right = -45
-	button.offset_bottom = -110
-	button.focus_mode = Control.FOCUS_NONE
 	button.hide()
 	button.pressed.connect(begin)
+	laugh_clip = preload("res://thief_laugh.gd").create()
 	notice = Label.new()
 	hud.add_child(notice)
 	notice.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
@@ -71,9 +67,20 @@ func setup(w,hud: Control):
 func captures(p: Vector2) -> bool:
 	return button != null and button.visible and button.get_global_rect().has_point(p)
 
-func nearby():
-	if button != null:
-		button.visible = not completed and not active and world.princess.position.distance_to(stage)<1.05
+func nearby(dt: float = 0.0):
+	if button == null:
+		return
+	var anchor = ornament.global_position+Vector3(0,.18,.08)
+	var in_range = not completed and not active and world.princess.position.distance_to(stage)<1.30
+	if not in_range or world.cam.is_position_behind(anchor):
+		button.hide()
+		return
+	var pixel = world.cam.unproject_position(anchor)
+	var bounds = Rect2(Vector2.ZERO,world.hud.size).grow(-button.size.x*.45)
+	button.visible = bounds.has_point(pixel)
+	if button.visible:
+		button.position = pixel-button.size*.5
+		button.pulse(dt)
 
 func smooth_fraction(t: float) -> float:
 	return smoothstep(0.0,1.0,clampf(t,0,1))
@@ -95,14 +102,26 @@ func begin():
 	start_cam = world.cam.transform
 	start_fov = world.cam.fov
 	var height = stage.y
-	shot = aim(Vector3(4.48,height+1.68,9.28),Vector3(3.04,height+1.17,6.58))
+	# Front-facing close-up: both painted face and gold key stay in the portrait frame.
+	var detail_center = ornament.figure.to_global(Vector3(.15,.70,.10))
+	close_shot = aim(detail_center+Vector3(.23,.045,1.42),detail_center)
+	# Pull just far enough back to see the princess raise her arm.
+	shot = aim(Vector3(4.12,height+1.61,8.76),Vector3(3.05,height+1.45,6.56))
 	landing = world.point(3.78,7.63)
 	waiting = world.point(3.67,9.25)
 	mouse_shot = aim(Vector3(5.05,height+1.37,10.2),Vector3(3.53,height+.78,7.92))
+	escape_shot = aim(Vector3(5.02,waiting.y+1.12,10.70),waiting+Vector3.UP*.30)
 	mouse = preload("res://thief_mouse.gd").new()
 	mouse.name = "KeyThief"
 	world.add_child(mouse)
 	mouse.hide()
+	laugh = AudioStreamPlayer3D.new()
+	laugh.name = "MischievousLaugh"
+	laugh.stream = laugh_clip
+	laugh.unit_size = 3.5
+	laugh.max_distance = 18.0
+	laugh.volume_db = -8.0
+	mouse.add_child(laugh)
 	phase = 0
 	time = 0.0
 
@@ -110,54 +129,70 @@ func advance(dt: float):
 	time += dt
 	var princess = world.princess
 	if phase == 0:
-		var next = start_pos.lerp(stage,smooth_fraction(time/1.25))
+		var next = start_pos.lerp(stage,smooth_fraction(time/APPROACH_TIME))
 		var original = princess.position
 		var safe = world.slide_around_features(Vector2(original.x,original.z),Vector2(next.x,next.z))
 		princess.position = world.point(safe.x,safe.y)
 		var travelled = Vector2(original.x-safe.x,original.z-safe.y).length()
 		princess.move_animation(travelled/maxf(dt,.001))
-		princess.rotation.y = lerp_angle(start_yaw,atan2(key.global_position.x-stage.x,key.global_position.z-stage.z),smooth_fraction(time/1.25))
-		world.cam.transform = start_cam.interpolate_with(shot,smooth_fraction(time/1.25))
-		world.cam.fov = lerpf(start_fov,55.0,smooth_fraction(time/1.25))
-		if time>=1.25:
+		princess.rotation.y = lerp_angle(start_yaw,atan2(key.global_position.x-stage.x,key.global_position.z-stage.z),smooth_fraction(time/APPROACH_TIME))
+		world.cam.transform = start_cam.interpolate_with(close_shot,smooth_fraction(time/APPROACH_TIME))
+		world.cam.fov = lerpf(start_fov,CLOSE_FOV,smooth_fraction(time/APPROACH_TIME))
+		if time>=APPROACH_TIME:
 			princess.move_animation(0)
-			princess.play_reach()
 			phase = 1
 			time = 0.0
 	elif phase == 1:
-		# The mouse scurries out from the bough as the princess reaches up.
-		if time >= .78:
+		# Deliberate three-second still close-up before the princess acts.
+		if time>=DETAIL_HOLD:
+			phase = 2
+			time = 0.0
+	elif phase == 2:
+		var t = smooth_fraction(time/REFRAME_TIME)
+		world.cam.transform = close_shot.interpolate_with(shot,t)
+		world.cam.fov = lerpf(CLOSE_FOV,REACH_FOV,t)
+		if time>=REFRAME_TIME:
+			princess.play_reach()
+			phase = 3
+			time = 0.0
+	elif phase == 3:
+		# The hand has almost reached its peak when the mouse darts out.
+		if time >= REACH_TIME-.32:
 			mouse.show()
 			var key_pos = key.global_position
 			var grip_offset: Vector3 = mouse.grip.position
 			var grab = key_pos-grip_offset
 			var hidden = grab + Vector3(.40,.05,-.10)
-			mouse.position = hidden.lerp(grab,smooth_fraction((time-.78)/.65))
-			mouse.position.y += .08*sin(PI*clampf((time-.78)/.65,0,1))
-		if time>=1.43:
+			var t = clampf((time-(REACH_TIME-.32))/.32,0,1)
+			mouse.position = hidden.lerp(grab,smooth_fraction(t))
+			mouse.position.y += .08*sin(PI*t)
+		if time>=REACH_TIME:
 			mouse.position = key.global_position-mouse.grip.position
 			key.reparent(mouse.grip,true)
 			key.position = Vector3.ZERO
 			key.rotation = Vector3.ZERO
 			flight_start = mouse.position
-			phase = 2
+			laugh.play()
+			phase = 4
 			time = 0.0
-	elif phase == 2:
-		var t = clampf(time/.94,0,1)
+	elif phase == 4:
+		var t = clampf(time/.78,0,1)
 		mouse.position = flight_start.lerp(landing,t)
 		mouse.position.y += .24*sin(PI*t)
 		mouse.rotation.y = lerp_angle(0.0,atan2(landing.x-flight_start.x,landing.z-flight_start.z),smooth_fraction(t))
 		world.cam.transform = shot.interpolate_with(mouse_shot,smooth_fraction(t))
+		world.cam.fov = lerpf(REACH_FOV,55.0,smooth_fraction(t))
 		if t>=1:
-			phase = 3
+			phase = 5
 			time = 0.0
 			notice.text = "Мышка украла ключ!"
 			notice.show()
-	elif phase == 3:
+	elif phase == 5:
 		var t = clampf(time/1.20,0,1)
 		var p = landing.lerp(waiting,t)
 		mouse.position = world.point(p.x,p.z)+Vector3.UP*.10*absf(sin(t*TAU*3.0))
 		mouse.rotation.y = atan2(waiting.x-landing.x,waiting.z-landing.z)
+		world.cam.transform = mouse_shot.interpolate_with(escape_shot,smooth_fraction(t))
 		if t>=1:
 			mouse.rotation.y = atan2(stage.x-waiting.x,stage.z-waiting.z)
 			princess.finish_reach()
@@ -166,9 +201,9 @@ func advance(dt: float):
 			world.update_princess_camera(0.0)
 			return_cam = world.cam.transform
 			world.cam.transform = return_from
-			phase = 4
+			phase = 6
 			time = 0.0
-	elif phase == 4:
+	elif phase == 6:
 		var t = smooth_fraction(time/1.15)
 		world.cam.transform = return_from.interpolate_with(return_cam,t)
 		world.cam.fov = lerpf(return_fov,start_fov,t)
