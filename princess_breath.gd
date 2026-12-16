@@ -1,7 +1,9 @@
 extends Node3D
 
 const POOL_SIZE = 8
-const PUFF_LIFE = 1.25
+const PUFF_LIFE = 1.25 * 0.85
+const VAPOR_INTENSITY = 0.85
+const PEAK_OPACITY = 0.28
 const FIRST_BREATH_DELAY = 0.7
 const BREATH_PERIOD = 3.5
 const PUFF_INTERVAL = 0.105
@@ -27,7 +29,7 @@ func prepare():
 		for x in 64:
 			var p = Vector2((x+0.5)/32.0-1.0,(y+0.5)/32.0-1.0)
 			var r = p.length()
-			var wisps = 0.76+noise.get_noise_2d(x,y)*0.38
+			var wisps = 0.68+noise.get_noise_2d(x,y)*0.48
 			var alpha = exp(-4.7*r*r)*(1.0-smoothstep(0.62,1.0,r))*wisps
 			img.set_pixel(x,y,Color(1,1,1,clampf(alpha,0,1)))
 	img.generate_mipmaps()
@@ -81,9 +83,9 @@ func advance(dt: float, still: bool, mouth: Vector3, forward: Vector3):
 			continue
 		var t = age[i]/PUFF_LIFE
 		var side = directions[i].cross(Vector3.UP)
-		puffs[i].global_position = origins[i]+directions[i]*(0.36*t-0.09*t*t)+Vector3.UP*(0.095*t+0.035*t*t)+side*drift[i]*0.048*t
-		puffs[i].scale = Vector3.ONE*lerpf(0.045,0.24,pow(t,0.74))
-		var opacity = 0.42*smoothstep(0.0,0.12,t)*(1.0-smoothstep(0.25,1.0,t))
+		puffs[i].global_position = origins[i]+directions[i]*(0.36*t-0.09*t*t)*VAPOR_INTENSITY+Vector3.UP*(0.075*t+0.03*t*t)+side*drift[i]*0.048*t
+		puffs[i].scale = Vector3.ONE*lerpf(0.045,0.24*VAPOR_INTENSITY,pow(t,0.74))
+		var opacity = PEAK_OPACITY*smoothstep(0.0,0.10,t)*(1.0-smoothstep(0.14,1.0,t))
 		materials[i].albedo_color = Color(0.88,0.94,1.0,opacity)
 	if not still:
 		breath_timer = FIRST_BREATH_DELAY
