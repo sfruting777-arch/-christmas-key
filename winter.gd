@@ -335,7 +335,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   30      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   31      %d FPS" % Engine.get_frames_per_second()
 
 func lanterns():
 	var model_cache = {}
@@ -419,7 +419,7 @@ func holiday_tree(trunks,size=1.0):
 		mat.roughness = 0.22
 		mat.emission_enabled = true
 		mat.emission = mat.albedo_color
-		mat.emission_energy_multiplier = 4.0 if k==0 else 0.16
+		mat.emission_energy_multiplier = (2.4 if size<0.5 else 4.0) if k==0 else 0.06
 		orb.material = mat
 		batch(orb,[bulbs,red,gold][k])
 	var glow = QuadMesh.new()
@@ -474,9 +474,27 @@ func holiday_tree(trunks,size=1.0):
 		toy.position = hook
 		add_child(toy)
 
+	if size<0.5:
+		var magic = preload("res://tree_magic.gd").new()
+		magic.name = "TreeMagic"
+		magic.position = base_pos
+		magic.camera = cam
+		magic.lights = []
+		for i in range(first_part,get_child_count()):
+			if get_child(i) is OmniLight3D:
+				magic.lights.append(get_child(i))
+		var anchors = []
+		for pose in crowns:
+			for tip in tips:
+				var local = pose*tip-base_pos
+				if local.y>0.48 and local.y<1.85:
+					anchors.append(local)
+		magic.anchors = anchors
+		add_child(magic)
+
 	for i in range(first_part,get_child_count()):
 		var child = get_child(i)
-		if child.name != "NutcrackerOrnament":
+		if child.name not in ["NutcrackerOrnament","TreeMagic"]:
 			child.name = "FestiveTreePart%d" % (i-first_part)
 
 var young_trees = []

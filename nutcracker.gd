@@ -52,10 +52,12 @@ func _ready():
 	piece(Vector3(0,0.35,0.005),Vector3(0.32,0.055,0.19),dark)
 	piece(Vector3(0,0.35,0.11),Vector3(0.075,0.065,0.022),gold)
 	piece(Vector3(0,0.72,0),Vector3(0.30,0.33,0.22),"e8b995")
-	piece(Vector3(0,0.688,0.133),Vector3(0.205,0.045,0.024),"fff3da")
-	for i in 5:
-		piece(Vector3((i-2)*0.038,0.688,0.148),Vector3(0.005,0.038,0.004),dark)
-	piece(Vector3(0,0.625,0.133),Vector3(0.15,0.08,0.08),"eee7d9")
+	# Painted open mouth stands clear of the wooden face.
+	piece(Vector3(0,0.657,0.129),Vector3(0.218,0.15,0.026),"401924")
+	for y in [0.714,0.601]:
+		for i in 6:
+			piece(Vector3((i-2.5)*0.034,y,0.15),Vector3(0.029,0.032,0.018),"fff3da")
+	piece(Vector3(0,0.574,0.125),Vector3(0.23,0.022,0.03),"e8b995")
 	piece(Vector3(0,0.77,0.147),Vector3(0.055,0.065,0.058),"dca481")
 	for side in [-1,1]:
 		piece(Vector3(side*0.073,0.819,0.12),Vector3(0.047,0.065,0.026),"faf7ec",true)
