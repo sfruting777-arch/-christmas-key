@@ -104,14 +104,14 @@ func _ready():
 func make_key():
 	var key = Node3D.new()
 	key.name = "ChristmasKey"
-	key.position = Vector3(0.424,0.512,0.191)
+	key.position = Vector3(0.424,0.512,0.255)
 	var metal = StandardMaterial3D.new()
-	metal.albedo_color = Color("ffce50")
-	metal.metallic = 0.58
-	metal.roughness = 0.21
+	metal.albedo_color = Color("eebb45")
+	metal.metallic = 0.72
+	metal.roughness = 0.26
 	metal.emission_enabled = true
 	metal.emission = Color("ffad21")
-	metal.emission_energy_multiplier = 0.52
+	metal.emission_energy_multiplier = 0.12
 	var tool = SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	tool.set_material(metal)
@@ -124,21 +124,21 @@ func make_key():
 	var points = []
 	for i in 65:
 		points.append(curve.sample_baked(curve.get_baked_length()*i/64.0,true))
-	key_tube(tool,points,0.013)
-	key_tube(tool,[Vector3(-0.115,0.105,0),Vector3(0.115,0.105,0)],0.012)
-	key_tube(tool,[Vector3(0,0.105,0),Vector3(0,0.018,0)],0.012)
-	key_tube(tool,[Vector3(-0.1,0.025,0),Vector3(0,-0.078,0),Vector3(0.1,0.025,0)],0.013)
-	key_tube(tool,[Vector3(0,-0.078,0),Vector3(0,-0.57,0)],0.017)
+	key_tube(tool,points,0.036)
+	key_tube(tool,[Vector3(-0.115,0.105,0),Vector3(0.115,0.105,0)],0.030)
+	key_tube(tool,[Vector3(0,0.105,0),Vector3(0,0.018,0)],0.030)
+	key_tube(tool,[Vector3(-0.1,0.025,0),Vector3(0,-0.078,0),Vector3(0.1,0.025,0)],0.033)
+	key_tube(tool,[Vector3(0,-0.078,0),Vector3(0,-0.57,0)],0.026)
 	for y in [-0.105,-0.14,-0.545]:
 		var collar = TorusMesh.new()
-		collar.inner_radius=0.016
-		collar.outer_radius=0.025
+		collar.inner_radius=0.025
+		collar.outer_radius=0.037
 		collar.rings=20
 		collar.ring_segments=8
 		tool.append_from(collar,0,Transform3D(Basis.IDENTITY,Vector3(0,y,0)))
 	for y in [-0.44,-0.51]:
 		var tooth = BoxMesh.new()
-		tooth.size = Vector3(0.085 if y< -0.5 else 0.062,0.027,0.025)
+		tooth.size = Vector3(0.085 if y< -0.5 else 0.062,0.034,0.044)
 		tool.append_from(tooth,0,Transform3D(Basis.IDENTITY,Vector3(tooth.size.x/2,y,0)))
 	var model = MeshInstance3D.new()
 	model.mesh = tool.commit()
