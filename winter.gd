@@ -332,7 +332,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   21      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   22      %d FPS" % Engine.get_frames_per_second()
 
 func lanterns():
 	var model_cache = {}

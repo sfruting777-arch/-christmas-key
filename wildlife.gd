@@ -62,10 +62,11 @@ func _process(dt):
 		return
 	var delta_eye = to_local(camera.global_position)
 	var dist = delta_eye.length()
+	if bird:
+		sounds.update_owl(dt,dist)
 	if dist>32 and progress<0:
 		return
 	if bird:
-		sounds.update_owl(dt,dist)
 		var attention = 1.0-smoothstep(5.0,13.0,dist)
 		var target = clampf(atan2(delta_eye.x,delta_eye.z-0.13),-1.39,0.53)
 		gaze = lerpf(gaze,target*attention,1.0-exp(-3.4*dt))

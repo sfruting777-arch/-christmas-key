@@ -1,9 +1,8 @@
 extends Node
 
 static var hoot_clip: AudioStreamWAV
-static var next_owl_time = 0
 var voice = AudioStreamPlayer3D.new()
-var countdown = 0.0
+var greeted = false
 var sounds_played = 0
 var random = RandomNumberGenerator.new()
 
@@ -19,7 +18,6 @@ func setup(actor):
 		if hoot_clip==null:
 			hoot_clip = make_hoot()
 		voice.stream = hoot_clip
-		countdown = 5.0+actor.phase*3.2
 	else:
 		voice.stream = actor.get_parent().footsteps.clips[int(actor.phase)%5]
 
@@ -55,15 +53,17 @@ func make_hoot():
 	clip.data = data
 	return clip
 
-func update_owl(dt,distance):
-	countdown -= dt
-	if countdown>0 or distance>23 or Time.get_ticks_msec()<next_owl_time:
+func update_owl(_dt,distance):
+	# Separate enter and leave radii prevent retriggers at the boundary.
+	if distance>=7.5:
+		greeted = false
 		return
+	if distance>5.5 or greeted:
+		return
+	greeted = true
 	voice.pitch_scale = random.randf_range(0.96,1.04)
 	voice.play()
 	sounds_played += 1
-	next_owl_time = Time.get_ticks_msec()+10000
-	countdown = random.randf_range(19.0,32.0)
 
 func landing():
 	voice.pitch_scale = random.randf_range(1.24,1.4)
