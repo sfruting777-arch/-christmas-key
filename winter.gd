@@ -335,7 +335,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   31      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   32      %d FPS" % Engine.get_frames_per_second()
 
 func lanterns():
 	var model_cache = {}
@@ -353,6 +353,9 @@ func lanterns():
 
 # Stored for the final clearing. Enable when that scene is staged.
 const SHOW_GRAND_TREE = false
+
+var festive_bulbs: StandardMaterial3D
+var festive_halo: StandardMaterial3D
 
 func holiday_tree(trunks,size=1.0):
 	var first_part = get_child_count()
@@ -420,6 +423,8 @@ func holiday_tree(trunks,size=1.0):
 		mat.emission_enabled = true
 		mat.emission = mat.albedo_color
 		mat.emission_energy_multiplier = (2.4 if size<0.5 else 4.0) if k==0 else 0.06
+		if k==0 and size<0.5:
+			festive_bulbs = mat
 		orb.material = mat
 		batch(orb,[bulbs,red,gold][k])
 	var glow = QuadMesh.new()
@@ -439,6 +444,8 @@ func holiday_tree(trunks,size=1.0):
 	halo.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	if size<0.5:
 		glow.size *= 0.77
+	if size<0.5:
+		festive_halo = halo
 	glow.material = halo
 	batch(glow,bulbs)
 	var star = SurfaceTool.new()
@@ -479,6 +486,9 @@ func holiday_tree(trunks,size=1.0):
 		magic.name = "TreeMagic"
 		magic.position = base_pos
 		magic.camera = cam
+		magic.world = self
+		magic.bulbs = festive_bulbs
+		magic.halo = festive_halo
 		magic.lights = []
 		for i in range(first_part,get_child_count()):
 			if get_child(i) is OmniLight3D:

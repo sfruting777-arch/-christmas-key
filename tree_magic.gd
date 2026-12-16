@@ -1,6 +1,12 @@
 extends Node3D
 
 var camera: Camera3D
+var world
+var bulbs: StandardMaterial3D
+var halo: StandardMaterial3D
+var candle_tops = []
+var flames = []
+var candle_lights = []
 var lights = []
 var anchors = []
 var builders = {}
@@ -51,7 +57,13 @@ func star_mesh():
 
 func _ready():
 	var gold=material("cfa85a",0.65)
-	var silver=material("d6e7f4",0.62)
+	var star_colors=[]
+	for hex in ["b52c55","348eaa","8262b5","dba53f"]:
+		var tint=material(hex,0.38)
+		tint.emission_enabled=true
+		tint.emission=Color(hex)
+		tint.emission_energy_multiplier=0.18
+		star_colors.append(tint)
 	var ruby=material("8e1630",0.3)
 	var thread=material("947442",0.45)
 	var selected=[]
@@ -96,9 +108,8 @@ func _ready():
 				bead.height=0.036
 				append(bead,ruby,Transform3D(basis,center-Vector3.UP*0.063))
 			2:
-				var crystal=PrismMesh.new()
-				crystal.size=Vector3(0.085,0.22,0.065)
-				append(crystal,silver,Transform3D(basis*Basis(Vector3.FORWARD,PI),center))
+				append(star,star_colors[(i/3)%4],Transform3D(basis.scaled(Vector3.ONE*1.18),center))
+	make_candles(gold,thread)
 	for mat in builders:
 		var item=MeshInstance3D.new()
 		item.mesh=builders[mat].commit()
@@ -127,8 +138,22 @@ func _process(dt):
 	elapsed+=dt
 	var distance_to_camera=global_position.distance_to(camera.global_position)
 	proximity=move_toward(proximity,1.0-smoothstep(3.0,9.0,distance_to_camera),dt*0.6)
+	# Full garland breathes over six seconds, including the visible lamp cores.
+	var breath=0.5+0.5*sin(elapsed*TAU/6.0)
+	bulbs.emission_energy_multiplier=lerpf(0.55,2.6,breath)
+	bulbs.albedo_color=Color("d49a4f").lerp(Color("ffe5a1"),breath)
+	halo.albedo_color=Color(1,1,1,lerpf(0.27,0.85,breath))
 	for i in lights.size():
-		lights[i].light_energy=0.72*(1.0+0.09*sin(elapsed*1.05+i*0.65)+0.10*proximity)
+		lights[i].light_energy=lerpf(0.38,1.02,breath)
+	for i in candle_tops.size():
+		var flicker=1.0+0.10*sin(elapsed*7.1+i*1.9)+0.055*sin(elapsed*12.7+i)
+		var tilt=0.006*sin(elapsed*3.1+i*2.1)
+		for layer in flames.size():
+			var scale=Vector3(0.029,0.075*flicker,0.029) if layer==0 else Vector3(0.014,0.047*flicker,0.014)
+			var p=candle_tops[i]+Vector3(tilt,0.068 if layer==0 else 0.042,0)
+			flames[layer].set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(scale),p))
+	for i in candle_lights.size():
+		candle_lights[i].light_energy=0.50+0.035*sin(elapsed*7.1+i*1.9)
 	for i in 64:
 		var phase=fposmod(elapsed*(0.10+0.02*sin(i*7.0))+i*0.618034,1.0)
 		var height=phase*3.7
@@ -137,3 +162,68 @@ func _process(dt):
 		var p=Vector3(cos(angle)*radius,0.25+height,sin(angle)*radius)
 		var fade=sin(PI*phase)*proximity*(0.5+0.5*pow(0.5+0.5*sin(elapsed*2+i*3.1),3))
 		sparks.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*maxf(0.001,fade)),p))
+
+
+func make_candles(gold,thread):
+	var wax=material("ffedc8")
+	var wick=material("30232a")
+	for group in 6:
+		var angle=lerpf(-1.48,1.48,group/5.0)
+		for pair in 2:
+			var radius=1.88+pair*0.15
+			var p=Vector3(sin(angle)*radius,0,cos(angle)*radius)
+			p.x+=pair*0.12
+			p.y=world.ground(global_position.x+p.x,global_position.z+p.z)-global_position.y
+			var height=0.28+0.16*pair+0.035*sin(group*4.3)
+			var holder=CylinderMesh.new()
+			holder.top_radius=0.089
+			holder.bottom_radius=0.10
+			holder.height=0.034
+			holder.radial_segments=20
+			append(holder,gold,Transform3D(Basis.IDENTITY,p+Vector3.UP*0.017))
+			var candle=CylinderMesh.new()
+			candle.top_radius=0.055
+			candle.bottom_radius=0.061
+			candle.height=height
+			candle.radial_segments=20
+			append(candle,wax,Transform3D(Basis.IDENTITY,p+Vector3.UP*(0.034+height/2)))
+			var top=p+Vector3.UP*(height+0.034)
+			bar(top,top+Vector3.UP*0.024,0.003,wick)
+			for drip in 3:
+				var a=drip*2.1+group
+				var start=top+Vector3(sin(a)*0.054,-0.012,cos(a)*0.054)
+				bar(start,start-Vector3.UP*(0.025+0.02*drip),0.008,wax)
+			candle_tops.append(top)
+		if group%2==0:
+			var light=OmniLight3D.new()
+			light.position=candle_tops.back()+Vector3.UP*0.10
+			light.light_color=Color("ffbc66")
+			light.light_energy=0.5
+			light.omni_range=1.35
+			light.shadow_enabled=false
+			add_child(light)
+			candle_lights.append(light)
+	for layer in 2:
+		var mat=StandardMaterial3D.new()
+		mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.blend_mode=BaseMaterial3D.BLEND_MODE_ADD
+		mat.albedo_color=Color("ffad36") if layer==0 else Color("fff3bf")
+		mat.emission_enabled=true
+		mat.emission=mat.albedo_color
+		mat.emission_energy_multiplier=2.2
+		var shape=SphereMesh.new()
+		shape.radius=1.0
+		shape.height=2.0
+		shape.radial_segments=12
+		shape.rings=8
+		shape.material=mat
+		var mm=MultiMesh.new()
+		mm.transform_format=MultiMesh.TRANSFORM_3D
+		mm.mesh=shape
+		mm.instance_count=candle_tops.size()
+		var node=MultiMeshInstance3D.new()
+		node.multimesh=mm
+		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(node)
+		flames.append(mm)
