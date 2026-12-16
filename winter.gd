@@ -182,13 +182,13 @@ func _ready():
 	env.ambient_light_energy = 0.52
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_depth_begin = 20.0
-	env.fog_depth_end = 108.0
-	env.fog_depth_curve = 1.35
-	env.fog_density = 0.62
+	env.fog_depth_begin = 9.0
+	env.fog_depth_end = 62.0
+	env.fog_depth_curve = 1.0
+	env.fog_density = 0.78
 	env.fog_sky_affect = 0.06
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.fog_light_color = Color("879dbb")
+	env.fog_light_color = Color("a6b9d1")
 	env.fog_sun_scatter = 0.0
 	cam.environment = env
 	add_child(cam)
@@ -332,7 +332,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   19      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   20      %d FPS" % Engine.get_frames_per_second()
 
 func lanterns():
 	var model_cache = {}
