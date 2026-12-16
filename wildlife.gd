@@ -104,6 +104,10 @@ func _process(dt):
 		progress = 0.19
 		if hop_index==route.size()-1:
 			escaped = true
+			pivot.rotation = Vector3.ZERO
+			pivot.scale = Vector3.ONE
+			fur.set_shader_parameter("lift",0.0)
+			rotation.y = atan2(camera.global_position.x-position.x,camera.global_position.z-position.z)
 			progress = -1.0
 
 func plan_escape(trunks,saplings):

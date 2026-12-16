@@ -26,6 +26,14 @@ func ground(x,z):
 	var ripples = (0.015+0.042*shoulder)*sin(x*2.2+z)*sin(z*1.3)
 	return rim*(15+3*sin(x*0.18)+4*cos(z*0.23+x*0.09))+clearing*(shoulder*drifts+woods)+ripples+0.46*sin(z*0.21)
 
+func rabbit_glade():
+	var z = 15.5
+	return point(path_x(z)-3.85,z)
+
+func near_glade(x,z):
+	var p = rabbit_glade()
+	return Vector2(x-p.x,z-p.z).length()<2.8
+
 func point(x,z):
 	return Vector3(x,ground(x,z),z)
 
@@ -233,6 +241,8 @@ func _ready():
 				continue
 			if abs(x-path_x(z)) < 4.6 and abs(z)<48:
 				continue
+			if near_glade(x,z):
+				continue
 			var scale_factor = rng.randf_range(0.53,1.55)
 			var basis_tree = Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*scale_factor)
 			var cell = Vector3i(floori(x/16),rng.randi_range(0,2),floori(z/16))
@@ -255,7 +265,7 @@ func _ready():
 	lanterns()
 	forest_edges(nearby,trunk)
 	wildlife(trunks,trees,details)
-	details.install(self,trees,shader)
+	details.install(self)
 	var layer = CanvasLayer.new()
 	add_child(layer)
 	layer.add_child(hud)
@@ -314,7 +324,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   17      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   18      %d FPS" % Engine.get_frames_per_second()
 
 func lanterns():
 	var model_cache = {}
@@ -411,8 +421,6 @@ var shower = CPUParticles3D.new()
 func forest_edges(models,trunk):
 	var small = [[],[],[]]
 	var stems = []
-	var stones = []
-	var caps = []
 	var decor = RandomNumberGenerator.new()
 	decor.seed = 912
 	for side in [-1,1]:
@@ -420,6 +428,8 @@ func forest_edges(models,trunk):
 			var z = -43.0+2.5*j+decor.randf_range(-0.65,0.65)
 			var x = path_x(z)+side*decor.randf_range(3.45,4.9)
 			var p = point(x,z)
+			if near_glade(x,z):
+				continue
 			if Vector2(x-2.58,z-5.0).length()<7.6:
 				continue
 			var safe = true
@@ -435,26 +445,9 @@ func forest_edges(models,trunk):
 				stems.append(Transform3D(basis_tree,p+Vector3.UP*3.85*h))
 				young_trees.append(p)
 				release_points.append(p+Vector3(-side*h,6.8*h,0))
-			else:
-				for k in 3:
-					var rock = point(x+side*0.19*k,z+0.32*k)
-					var size_r = decor.randf_range(0.28,0.65)/(1+0.35*k)
-					var shape = Vector3(size_r,size_r*0.76,size_r*0.81)
-					var orientation = Basis(Vector3.UP,decor.randf()*TAU)
-					stones.append(Transform3D(orientation.scaled(shape),rock-Vector3.UP*0.04))
-					caps.append(Transform3D(orientation.scaled(shape*Vector3(1.06,0.68,1.08)),rock+Vector3.UP*size_r*0.4))
 	for i in 3:
 		batch(models[i],small[i])
 	batch(trunk,stems)
-	for layer in 2:
-		var rock_mesh = SphereMesh.new()
-		rock_mesh.radius = 1.0
-		rock_mesh.height = 2.0
-		rock_mesh.radial_segments = 12 if layer else 7
-		rock_mesh.rings = 7 if layer else 4
-		rock_mesh.material = StandardMaterial3D.new()
-		rock_mesh.material.albedo_color = Color("e1edff") if layer else Color("485465")
-		batch(rock_mesh,caps if layer else stones)
 	shower.emitting = false
 	shower.one_shot = true
 	shower.amount = 68
@@ -506,6 +499,11 @@ func wildlife(trunks,trees,details):
 		add_child(rabbit)
 		rabbit.build()
 		rabbit.plan_escape(trunks,young_trees)
+		if i==1:
+			rabbit.route = []
+			for j in 7:
+				var q = rabbit.start.lerp(rabbit_glade(),j/6.0)
+				rabbit.route.append(point(q.x,q.z))
 		prepare_snow(rabbit,trees)
 	for i in 3:
 		var z = [23.0,-9.0,-33.0][i]
@@ -540,19 +538,21 @@ func prepare_snow(rabbit,trees):
 				continue
 			for sample in low_branches[group.y]:
 				var branch = tree*sample
-				var step = (branch.x-rabbit.start.x)*rabbit.flank/1.12
-				if step<1.0 or step>8.9:
-					continue
-				var i = floori(step)
-				var at = rabbit.route[i].lerp(rabbit.route[i+1],step-i)
-				var height = branch.y-at.y
-				if height<0.72 or height>2.25:
-					continue
-				var score = absf(branch.z-at.z)+0.32*absf(height-1.15)+step*0.11
-				if score<best:
-					best = score
-					source = branch
-					crossing = step
+				for i in rabbit.route.size()-1:
+					var begin = rabbit.route[i]
+					var end = rabbit.route[i+1]
+					var edge = Vector2(end.x-begin.x,end.z-begin.z)
+					var t = clampf(Vector2(branch.x-begin.x,branch.z-begin.z).dot(edge)/maxf(edge.length_squared(),0.001),0,1)
+					var at = begin.lerp(end,t)
+					var height = branch.y-at.y
+					var gap = Vector2(branch.x-at.x,branch.z-at.z).length()
+					if i+t<0.7 or height<0.72 or height>2.25 or gap>0.7:
+						continue
+					var score = gap+0.32*absf(height-1.15)+(i+t)*0.11
+					if score<best:
+						best = score
+						source = branch
+						crossing = i+t
 	if best==INF:
 		return
 	var burst = shower.duplicate()

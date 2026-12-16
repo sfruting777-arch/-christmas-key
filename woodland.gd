@@ -1,14 +1,15 @@
 extends RefCounted
 
 var wood = SurfaceTool.new()
-var banks = SurfaceTool.new()
 var berries = []
+var sepals = []
 var random = RandomNumberGenerator.new()
 
 func _init():
 	random.seed = 1612
-	for tool in [wood,banks]:
+	for tool in [wood]:
 		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		tool.set_smooth_group(0)
 
 func bark():
 	var grain = FastNoiseLite.new()
@@ -83,46 +84,32 @@ func perch(base,p):
 		limb([src,fork,fork+side*0.24*sign_side+Vector3.UP*0.14],[0.063,0.036,0.002],true)
 		limb([fork,fork+out*0.22+Vector3.UP*0.09],[0.023,0.001],false)
 
-func drift(world,p,r):
-	var last = []
-	for j in 5:
-		var row = []
-		var t = j/4.0
-		for k in 13:
-			var a = TAU*(k%12)/12.0
-			var size = r*t*(1.0+0.13*sin(3*a+p.x))
-			var q = world.point(p.x+size*cos(a),p.z+size*sin(a)*0.82)
-			q.y += r*(0.37*pow(1.0-t*t,2)-0.075*t)
-			row.append(q)
-		if j:
-			strip(banks,last,row,Color.WHITE)
-		last = row
-
 func rowan(p):
-	for i in 6:
-		var a = i*2.4
+	for i in 7:
+		var a = i*2.4+random.randf_range(-0.2,0.2)
 		var dir = Vector3(cos(a),0,sin(a))
-		var mid = p+dir*0.17+Vector3.UP*0.27
-		var tip = mid+dir*random.randf_range(0.14,0.42)+Vector3.UP*random.randf_range(0.12,0.48)
-		limb([p-Vector3.UP*0.08,mid,tip],[0.023,0.014,0.004],false)
-		var bud = mid.lerp(tip,0.52)
-		limb([bud,bud+dir.rotated(Vector3.UP,1.2)*0.16+Vector3.UP*0.16],[0.009,0.001],false)
+		var mid = p+dir*0.18+Vector3.UP*0.28
+		var tip = mid+dir*random.randf_range(0.2,0.43)+Vector3.UP*random.randf_range(0.19,0.47)
+		limb([p-Vector3.UP*0.1,mid,tip],[0.014,0.009,0.002],false)
+		var bud = mid.lerp(tip,0.5)
+		limb([bud,bud+dir.rotated(Vector3.UP,1.2)*0.15+Vector3.UP*0.13],[0.005,0.001],false)
 		if i%2==0:
-			for j in 6:
-				var q = tip+Vector3(cos(j*2.4),-random.randf(),sin(j*2.4))*0.04
-				berries.append(Transform3D(Basis.IDENTITY,q))
+			var cluster = tip-Vector3.UP*0.07
+			for j in 9:
+				var angle = j*2.399
+				var size = random.randf_range(0.77,1.2)
+				var q = cluster+Vector3(cos(angle)*0.049,random.randf_range(-0.042,0.031),sin(angle)*0.049)
+				var basis_fruit = Basis(Vector3.UP,random.randf()*TAU).scaled(Vector3(size,size*1.12,size))
+				berries.append(Transform3D(basis_fruit,q))
+				sepals.append(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*size),q-Vector3.UP*0.026*size))
+				limb([tip,tip.lerp(q,0.65)+Vector3.UP*0.007,q],[0.0018,0.0013,0.0008],false)
 
-func install(world,trees,snow):
-	for cell in trees:
-		for tr in trees[cell]:
-			var p = tr.origin
-			if absf(p.z)<48 and absf(p.x-world.path_x(p.z))<10:
-				drift(world,p,0.53+0.39*tr.basis.y.length())
+func install(world):
 	for i in 22:
 		var z = -42.0+4.0*i+random.randf_range(-1,1)
 		var x = world.path_x(z)+(1 if i%2 else -1)*random.randf_range(2.78,3.44)
 		var p = world.point(x,z)
-		var clear = Vector2(x-2.58,z-5).length()>7
+		var clear = Vector2(x-2.58,z-5).length()>7 and not world.near_glade(x,z)
 		for actor in world.get_children():
 			if actor.name.begins_with("Keeper") and actor.position.distance_to(p)<1.7:
 				clear = false
@@ -132,20 +119,26 @@ func install(world,trees,snow):
 						clear = false
 		if clear:
 			rowan(p)
-	for tool in [wood,banks]:
+	for tool in [wood]:
+		tool.set_smooth_group(0)
 		tool.index()
 		var node = MeshInstance3D.new()
 		node.mesh = world.finish(tool)
-		if tool==banks:
-			node.material_override = snow
-			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		world.add_child(node)
 	if not berries.is_empty():
 		var fruit = SphereMesh.new()
 		fruit.radius = 0.026
 		fruit.height = 0.052
-		fruit.radial_segments = 6
-		fruit.rings = 3
-		fruit.material = StandardMaterial3D.new()
-		fruit.material.albedo_color = Color("ad2432")
+		fruit.radial_segments = 16
+		fruit.rings = 9
+		fruit.material = ShaderMaterial.new()
+		fruit.material.shader = preload("res://berry.gdshader")
 		world.batch(fruit,berries)
+		var crown = SphereMesh.new()
+		crown.radius = 0.0055
+		crown.height = 0.0028
+		crown.radial_segments = 5
+		crown.rings = 2
+		crown.material = StandardMaterial3D.new()
+		crown.material.albedo_color = Color("3c2524")
+		world.batch(crown,sepals)
