@@ -147,7 +147,9 @@ func make_key():
 	key.scale = Vector3.ONE*(0.18/(model.mesh.get_aabb().size.y*figure.scale.y))
 	return key
 
-func key_tube(tool,points,radius):
+func key_tube(destination,points,radius):
+	var tool=SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# A round cross-section keeps the emblem readable from either side.
 	for i in range(points.size()-1):
 		var tangent=(points[i+1]-points[i]).normalized()
@@ -160,13 +162,14 @@ func key_tube(tool,points,radius):
 			for item in [[points[i]+na*radius,na],[points[i+1]+na*radius,na],[points[i+1]+nb*radius,nb],[points[i]+na*radius,na],[points[i+1]+nb*radius,nb],[points[i]+nb*radius,nb]]:
 				tool.set_normal(item[1])
 				tool.add_vertex(item[0])
+	destination.append_from(tool.commit(),0,Transform3D.IDENTITY)
 	for p in [points[0],points[-1]]:
 		var cap=SphereMesh.new()
 		cap.radius=radius
 		cap.height=radius*2
 		cap.radial_segments=12
 		cap.rings=6
-		tool.append_from(cap,0,Transform3D(Basis.IDENTITY,p))
+		destination.append_from(cap,0,Transform3D(Basis.IDENTITY,p))
 
 func _process(_dt):
 	var clock = Time.get_ticks_msec()*0.001
