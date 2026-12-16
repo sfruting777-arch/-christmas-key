@@ -342,7 +342,7 @@ func _ready():
 	if princess_ready:
 		camera_target = princess.position + Vector3.UP*0.92
 		update_princess_camera(0.0)
-		footsteps.stride = 0.58
+		footsteps.stride = 0.45
 	var layer = CanvasLayer.new()
 	add_child(layer)
 	layer.add_child(hud)
@@ -409,7 +409,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   52      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   53      %d FPS" % Engine.get_frames_per_second()
 
 
 func update_princess(move: Vector2,dt: float):

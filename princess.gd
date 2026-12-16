@@ -1,7 +1,7 @@
 extends Node3D
 
 const HEIGHT = 1.64
-const WALK_SPEED = 1.2
+const WALK_SPEED = 0.82
 var animation_player: AnimationPlayer
 var walking = false
 var loaded = false
@@ -13,7 +13,7 @@ func build() -> bool:
 	if error != OK:
 		push_error("Princess GLB decode failed: %s" % error)
 		return false
-	var model = document.generate_scene(state)
+	var model = document.generate_scene(state, 30, false, false)
 	if model == null:
 		push_error("Princess model generation failed")
 		return false
@@ -45,4 +45,4 @@ func move_animation(speed: float):
 	if is_walking != walking:
 		walking = is_walking
 		animation_player.play("Walking" if walking else "Idle", 0.18)
-	animation_player.speed_scale = clampf(speed / WALK_SPEED * 0.88, 0.2, 1.1) if walking else 1.0
+	animation_player.speed_scale = clampf(speed / WALK_SPEED * 0.94, 0.2, 1.1) if walking else 1.0
