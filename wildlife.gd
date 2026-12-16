@@ -1,6 +1,12 @@
 extends Node3D
 
 var bird = false
+var companion = false
+var joined = false
+var last_player = Vector3.ZERO
+var destination = Vector3.ZERO
+var flight = 0.3
+var delay = 0.0
 var phase = 0.0
 var pivot = Node3D.new()
 var face = Node3D.new()
@@ -71,6 +77,15 @@ func build():
 			for leg in [-1,1]:
 				var foot = oval(pivot,Vector3(side*(0.128-0.04*leg),0.045,0.056+leg*0.156),Vector3(0.061,0.054,0.11),pearl)
 				feet.append(foot)
+		if companion:
+			var bow = Node3D.new()
+			face.add_child(bow)
+			bow.position = Vector3(-0.082,0.142,0.097)
+			bow.rotation.z = 0.18
+			for sign_x in [-1,1]:
+				oval(bow,Vector3(sign_x*0.055,0,0),Vector3(0.061,0.046,0.032),"d61337",sign_x*0.22)
+				oval(bow,Vector3(sign_x*0.032,-0.047,0),Vector3(0.022,0.061,0.013),"a9072b",sign_x*0.51)
+			oval(bow,Vector3(0,0,0.026),Vector3.ONE*0.033,"fa2946")
 		nose = oval(face,Vector3(0,-0.02,0.201),Vector3(0.028,0.02,0.017),"ba6b72")
 	for side in [-1,1]:
 		var eye = Node3D.new()
@@ -90,7 +105,7 @@ func _process(dt):
 		return
 	var delta_eye = to_local(camera.global_position)
 	var dist = delta_eye.length()
-	if dist>32 and progress<0:
+	if dist>32 and progress<0 and not joined:
 		return
 	var limit = 1.54 if bird else 0.57
 	var look = clampf(atan2(delta_eye.x,delta_eye.z),-limit,limit)
@@ -105,6 +120,9 @@ func _process(dt):
 	for i in 2:
 		ears[i].rotation.z = (0.27+0.085*sin(phase*3+i))*(1-2*i)
 		ears[i].rotation.x = -0.19+0.11*sin(phase*2+i)
+	if companion:
+		follow_player(camera,dt)
+		return
 	rest = maxf(0.0,rest-dt)
 	if progress<0:
 		rotation.y = lerp_angle(rotation.y,atan2(target.x-start.x,target.z-start.z),1.0-exp(-3.0*dt)) if rest>0 else rotation.y
@@ -126,3 +144,56 @@ func _process(dt):
 			start = position
 			rest = 6.5
 			progress = -1
+
+func follow_player(camera,dt):
+	var player = camera.position
+	player.y = 0.0
+	var here = Vector3(position.x,0,position.z)
+	if not joined:
+		if here.distance_to(player)>3.4:
+			return
+		joined = true
+		last_player = player
+		destination = here
+		delay = 0.45
+	var moving = player.distance_to(last_player)>0.001
+	if moving:
+		var ahead = Vector3.FORWARD.rotated(Vector3.UP,camera.rotation.y)
+		var side = Vector3.RIGHT.rotated(Vector3.UP,camera.rotation.y)
+		destination = player+ahead*2.45-side*0.79
+		destination.x = clampf(destination.x,-46,46)
+		destination.z = clampf(destination.z,-46,46)
+		for i in 7:
+			var guard = get_parent().get_node("Keeper%d"%i).position
+			guard.y = 0
+			if destination.distance_to(guard)<0.92:
+				destination = guard+guard.direction_to(player)*0.96
+		if destination.distance_to(Vector3(2.58,0,5))<1.2:
+			destination = player-side*1.1
+	last_player = player
+	delay = maxf(0,delay-dt)
+	var gap = here.distance_to(destination)
+	var direction = player-here
+	if progress<0 and delay<=0 and gap>0.48:
+		start = position
+		var length_step = minf(gap,clampf(0.62+gap*0.48,0.68,1.93))
+		target = here+here.direction_to(destination)*length_step
+		target = get_parent().point(target.x,target.z)
+		flight = clampf(0.37-gap*0.041,0.235,0.35)
+		progress = 0
+	if progress>=0:
+		direction = target-start
+		progress = minf(1,progress+dt/flight)
+		var hop = 4.0*progress*(1.0-progress)
+		var pos = start.lerp(target,progress)
+		position = get_parent().point(pos.x,pos.z)
+		position.y = maxf(position.y,pos.y)+hop*flight*0.85
+		pivot.rotation.x = -0.21*sin(TAU*progress)
+		for i in 4:
+			feet[i].position.z = 0.056+(0.156+0.072*hop)*(-1 if i%2==0 else 1)
+		if progress>=1:
+			progress = -1
+			delay = 0.028
+	if direction.length_squared()>0.001:
+		rotation.y = lerp_angle(rotation.y,atan2(direction.x,direction.z),1.0-exp(-9.0*dt))
+	face.rotation.x = lerpf(face.rotation.x,-0.22 if progress<0 else 0.0,1.0-exp(-6.0*dt))
