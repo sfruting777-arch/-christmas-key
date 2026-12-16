@@ -196,13 +196,6 @@ func _ready():
 	rng.seed = 1912
 	var sky_mat = ShaderMaterial.new()
 	sky_mat.shader = preload("res://dusk.gdshader")
-	var cloud_noise=FastNoiseLite.new()
-	cloud_noise.seed=4912
-	cloud_noise.frequency=0.024
-	cloud_noise.fractal_octaves=4
-	var cloud_image=cloud_noise.get_seamless_image(512,512)
-	cloud_image.generate_mipmaps()
-	sky_mat.set_shader_parameter("cirrus",ImageTexture.create_from_image(cloud_image))
 	var env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
@@ -381,7 +374,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   49      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   50      %d FPS" % Engine.get_frames_per_second()
 
 func lanterns():
 	var model_cache = {}
