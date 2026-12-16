@@ -125,17 +125,9 @@ func make_key():
 	for i in 65:
 		points.append(curve.sample_baked(curve.get_baked_length()*i/64.0,true))
 	key_tube(tool,points,0.036)
-	key_tube(tool,[Vector3(-0.115,0.105,0),Vector3(0.115,0.105,0)],0.030)
 	key_tube(tool,[Vector3(0,0.105,0),Vector3(0,0.018,0)],0.030)
 	key_tube(tool,[Vector3(-0.1,0.025,0),Vector3(0,-0.078,0),Vector3(0.1,0.025,0)],0.033)
 	key_tube(tool,[Vector3(0,-0.078,0),Vector3(0,-0.57,0)],0.026)
-	for y in [-0.105,-0.14,-0.545]:
-		var collar = TorusMesh.new()
-		collar.inner_radius=0.025
-		collar.outer_radius=0.037
-		collar.rings=20
-		collar.ring_segments=8
-		tool.append_from(collar,0,Transform3D(Basis.IDENTITY,Vector3(0,y,0)))
 	for y in [-0.44,-0.51]:
 		var tooth = BoxMesh.new()
 		tooth.size = Vector3(0.085 if y< -0.5 else 0.062,0.034,0.044)
@@ -150,27 +142,41 @@ func make_key():
 func key_tube(destination,points,radius):
 	var tool=SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# A round cross-section keeps the emblem readable from either side.
-	for i in range(points.size()-1):
-		var tangent=(points[i+1]-points[i]).normalized()
+	var rings=[]
+	var normals=[]
+	for i in points.size():
+		var tangent=(points[mini(i+1,points.size()-1)]-points[maxi(i-1,0)]).normalized()
 		var sideways=tangent.cross(Vector3.BACK).normalized()
-		for j in 12:
-			var a=TAU*j/12
-			var b=TAU*(j+1)/12
-			var na=sideways*cos(a)+Vector3.BACK*sin(a)
-			var nb=sideways*cos(b)+Vector3.BACK*sin(b)
-			for item in [[points[i]+na*radius,na],[points[i+1]+na*radius,na],[points[i+1]+nb*radius,nb],[points[i]+na*radius,na],[points[i+1]+nb*radius,nb],[points[i]+nb*radius,nb]]:
-				tool.set_normal(item[1])
-				tool.add_vertex(item[0])
+		var ring=[]
+		var normal_ring=[]
+		for j in 16:
+			var angle=TAU*j/16.0
+			var normal=sideways*cos(angle)+Vector3.BACK*sin(angle)
+			ring.append(points[i]+normal*radius)
+			normal_ring.append(normal)
+		rings.append(ring)
+		normals.append(normal_ring)
+	for i in range(points.size()-1):
+		for j in 16:
+			var k=(j+1)%16
+			for corner in [Vector2i(i,j),Vector2i(i+1,j),Vector2i(i+1,k),Vector2i(i,j),Vector2i(i+1,k),Vector2i(i,k)]:
+				tool.set_normal(normals[corner.x][corner.y])
+				tool.add_vertex(rings[corner.x][corner.y])
+	# Flat end faces avoid decorative beads at every stroke endpoint.
+	for end in [0,points.size()-1]:
+		var outward=(points[0]-points[1]).normalized() if end==0 else (points[-1]-points[-2]).normalized()
+		for j in 16:
+			var a=rings[end][j]
+			var b=rings[end][(j+1)%16]
+			if (a-points[end]).cross(b-points[end]).dot(outward)<0:
+				var swap=a
+				a=b
+				b=swap
+			for vertex in [points[end],a,b]:
+				tool.set_normal(outward)
+				tool.add_vertex(vertex)
 	tool.index()
 	destination.append_from(tool.commit(),0,Transform3D.IDENTITY)
-	for p in [points[0],points[-1]]:
-		var cap=SphereMesh.new()
-		cap.radius=radius
-		cap.height=radius*2
-		cap.radial_segments=12
-		cap.rings=6
-		destination.append_from(cap,0,Transform3D(Basis.IDENTITY,p))
 
 func _process(_dt):
 	var clock = Time.get_ticks_msec()*0.001
