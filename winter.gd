@@ -61,6 +61,22 @@ func batch(mesh,poses):
 	n.multimesh = m
 	add_child(n)
 
+func detail_tree(close_mesh,far_mesh,pose):
+	for close in [true,false]:
+		var node=MultiMeshInstance3D.new()
+		node.name=("DetailedFirClose" if close else "DetailedFirFar")+str(get_child_count())
+		var instances=MultiMesh.new()
+		instances.transform_format=MultiMesh.TRANSFORM_3D
+		instances.mesh=close_mesh if close else far_mesh
+		instances.instance_count=1
+		instances.set_instance_transform(0,pose)
+		node.multimesh=instances
+		if close:
+			node.visibility_range_end=22.0
+		else:
+			node.visibility_range_begin=22.0
+		add_child(node)
+
 var needles = StandardMaterial3D.new()
 
 func stroke(img,a,b,r,col):
@@ -108,7 +124,10 @@ func make_needles():
 
 var tips = []
 var low_branches = []
+var fir_specs=[]
+var detailed_tree_count=0
 func fir(festive=false):
+	var specs=[]
 	if not festive:
 		low_branches.append([])
 	var s = SurfaceTool.new()
@@ -123,6 +142,8 @@ func fir(festive=false):
 		var root = Vector3.UP*(1.22+8.1*f)
 		var drop = rng.randf_range(0.32,0.59)-0.39*f
 		var slope = rng.randf_range(-0.32,0.32)
+		if not festive:
+			specs.append([root,v,w,length_b,drop,slope])
 		if not festive and j<48:
 			# Sample the same centerline as the branch mesh.
 			for t in [0.55,0.79,0.93]:
@@ -141,6 +162,8 @@ func fir(festive=false):
 					s.set_color(Color.WHITE.darkened(0.39*(1.0-t)))
 					s.add_vertex(root+length_b*(t*v+w*offset+Vector3.UP*height))
 	s.index()
+	if not festive:
+		fir_specs.append(specs)
 	return s.commit()
 
 var snow_transforms: Array[Transform3D] = []
@@ -239,6 +262,11 @@ func _ready():
 		var variant = mesh.duplicate()
 		variant.surface_set_material(0,wind)
 		nearby.append(variant)
+	var detail_models=[]
+	var detail_builder=preload("res://near_fir.gd").new()
+	for i in 3:
+		detail_models.append(detail_builder.build(fir_specs[i],wind))
+	var detailed=[]
 	var trunks = []
 	for i in range(-14,15):
 		for j in range(-14,15):
@@ -255,7 +283,11 @@ func _ready():
 			var cell = Vector3i(floori(x/16),rng.randi_range(0,2),floori(z/16))
 			if not trees.has(cell):
 				trees[cell] = []
-			trees[cell].append(Transform3D(basis_tree,point(x,z)))
+			var pose=Transform3D(basis_tree,point(x,z))
+			if absf(x-path_x(z))<7.0 and z>8.0 and z<36.0:
+				detailed.append([cell.y,pose])
+			else:
+				trees[cell].append(pose)
 			trunks.append(Transform3D(basis_tree,point(x,z)+Vector3.UP*3.85*scale_factor))
 	var details = preload("res://woodland.gd").new()
 	var trunk = CylinderMesh.new()
@@ -272,8 +304,15 @@ func _ready():
 	for group in trees:
 		var near_path = group.x in [-1,0]
 		batch(nearby[group.y] if near_path else meshes[group.y],trees[group])
+	for tree in detailed:
+		detail_tree(detail_models[tree[0]],nearby[tree[0]],tree[1])
+		detailed_tree_count+=1
 	lanterns()
 	forest_edges(nearby,trunk)
+	for tree in detailed:
+		var pose=tree[1]
+		var cell=Vector3i(floori(pose.origin.x/16),tree[0],floori(pose.origin.z/16))
+		trees[cell].append(pose)
 	wildlife(trunks,trees,details)
 	details.install(self)
 	var layer = CanvasLayer.new()
@@ -335,7 +374,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   44      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   45      %d FPS" % Engine.get_frames_per_second()
 
 func lanterns():
 	var model_cache = {}
