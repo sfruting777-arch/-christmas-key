@@ -209,6 +209,14 @@ func _ready():
 	make_needles()
 	snowfall()
 	var meshes = [fir(),fir(),fir()]
+	var wind = ShaderMaterial.new()
+	wind.shader = preload("res://bough.gdshader")
+	wind.set_shader_parameter("needles_map",needles.albedo_texture)
+	var nearby = []
+	for mesh in meshes:
+		var variant = mesh.duplicate()
+		variant.surface_set_material(0,wind)
+		nearby.append(variant)
 	var trunks = []
 	for i in range(-14,15):
 		for j in range(-14,15):
@@ -235,8 +243,10 @@ func _ready():
 	holiday_tree(trunks)
 	batch(trunk,trunks)
 	for group in trees:
-		batch(meshes[group.y],trees[group])
+		var near_path = group.x in [-1,0]
+		batch(nearby[group.y] if near_path else meshes[group.y],trees[group])
 	lanterns()
+	forest_edges(nearby,trunk)
 	var layer = CanvasLayer.new()
 	add_child(layer)
 	layer.add_child(hud)
@@ -278,6 +288,7 @@ func _input(e):
 			cam.rotation.x = clamp(cam.rotation.x-e.relative.y*0.004,-1.2,1.2)
 
 func _process(dt):
+	powder_fall(dt)
 	var move = stick+Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 	var p = cam.position+Vector3(move.x,0,move.y).rotated(Vector3.UP,cam.rotation.y)*dt*5
 	p.x = clamp(p.x,-46,46)
@@ -294,7 +305,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   08      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   09      %d FPS" % Engine.get_frames_per_second()
 
 func lanterns():
 	var model_cache = {}
@@ -382,3 +393,92 @@ func holiday_tree(trunks):
 		light.light_energy = 4.2
 		light.omni_range = 6.5
 		add_child(light)
+
+var young_trees = []
+var release_points = []
+var next_fall = 2.2
+var shower = CPUParticles3D.new()
+
+func forest_edges(models,trunk):
+	var small = [[],[],[]]
+	var stems = []
+	var stones = []
+	var caps = []
+	var decor = RandomNumberGenerator.new()
+	decor.seed = 912
+	for side in [-1,1]:
+		for j in 35:
+			var z = -43.0+2.5*j+decor.randf_range(-0.65,0.65)
+			var x = path_x(z)+side*decor.randf_range(3.45,4.9)
+			var p = point(x,z)
+			if Vector2(x-2.58,z-5.0).length()<7.6:
+				continue
+			var safe = true
+			for i in 7:
+				if p.distance_to(get_node("Keeper%d"%i).position)<3.05:
+					safe = false
+			if not safe:
+				continue
+			if j%3!=0:
+				var h = decor.randf_range(0.115,0.245)
+				var basis_tree = Basis(Vector3.UP,decor.randf()*TAU).scaled(Vector3(h*1.25,h,h*1.25))
+				small[j%3].append(Transform3D(basis_tree,p))
+				stems.append(Transform3D(basis_tree,p+Vector3.UP*3.85*h))
+				young_trees.append(p)
+				release_points.append(p+Vector3(-side*h,6.8*h,0))
+			else:
+				for k in 3:
+					var rock = point(x+side*0.19*k,z+0.32*k)
+					var size_r = decor.randf_range(0.28,0.65)/(1+0.35*k)
+					var shape = Vector3(size_r,size_r*0.76,size_r*0.81)
+					var orientation = Basis(Vector3.UP,decor.randf()*TAU)
+					stones.append(Transform3D(orientation.scaled(shape),rock-Vector3.UP*0.04))
+					caps.append(Transform3D(orientation.scaled(shape*Vector3(1.06,0.68,1.08)),rock+Vector3.UP*size_r*0.4))
+	for i in 3:
+		batch(models[i],small[i])
+	batch(trunk,stems)
+	for layer in 2:
+		var rock_mesh = SphereMesh.new()
+		rock_mesh.radius = 1.0
+		rock_mesh.height = 2.0
+		rock_mesh.radial_segments = 12 if layer else 7
+		rock_mesh.rings = 7 if layer else 4
+		rock_mesh.material = StandardMaterial3D.new()
+		rock_mesh.material.albedo_color = Color("e1edff") if layer else Color("485465")
+		batch(rock_mesh,caps if layer else stones)
+	shower.emitting = false
+	shower.one_shot = true
+	shower.amount = 68
+	shower.explosiveness = 0.82
+	shower.lifetime = 0.85
+	shower.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	shower.emission_sphere_radius = 0.16
+	shower.direction = Vector3(0.34,-1,0)
+	shower.spread = 52.0
+	shower.gravity = Vector3(0.72,-4.2,0)
+	shower.initial_velocity_min = 0.18
+	shower.initial_velocity_max = 0.93
+	shower.scale_amount_min = 0.23
+	shower.scale_amount_max = 1.0
+	shower.scale_amount_curve = Curve.new()
+	shower.scale_amount_curve.add_point(Vector2(0,1))
+	shower.scale_amount_curve.add_point(Vector2(1,0))
+	shower.mesh = flakes.multimesh.mesh
+	shower.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(shower)
+
+func powder_fall(dt):
+	next_fall -= dt
+	if next_fall>0:
+		return
+	var visible_tips = []
+	for p in release_points:
+		if cam.is_position_in_frustum(p) and p.distance_to(cam.position)<13.0:
+			visible_tips.append(p)
+	if visible_tips.is_empty():
+		next_fall = 0.8
+		return
+	shower.position = visible_tips[rng.randi_range(0,visible_tips.size()-1)]
+	shower.restart()
+	shower.emitting = true
+	next_fall = rng.randf_range(3.7,7.1)
