@@ -1,5 +1,9 @@
 extends Node3D
 
+var model_cache = {}
+var arm = Node3D.new()
+var salute = 2.0
+var waiting = true
 var head = Node3D.new()
 var lamp = Node3D.new()
 var eyes = []
@@ -61,6 +65,8 @@ func _ready():
 	add_child(head)
 	head.position = Vector3(0,1.002,0.02)
 	part(head,Vector3.ZERO,Vector3(0.292,0.265,0.258),fur)
+	arm.position = Vector3(0.19,0.70,0)
+	add_child(arm)
 	for side in [-1,1]:
 		part(self,Vector3(side*0.114,0.26,0),Vector3(0.084,0.115,0.09),boot,1.0)
 		part(self,Vector3(side*0.114,0.156,0.046),Vector3(0.102,0.081,0.162),boot)
@@ -68,10 +74,12 @@ func _ready():
 			part(self,Vector3(side*0.068,0.55+0.082*j,0.185-0.012*j),Vector3.ONE*0.019,gold)
 		var shoulder = Vector3(side*0.19,0.70,0)
 		var hand = Vector3(0.405,0.80,0.22) if side==1 else Vector3(-0.285,0.445,0.07)
-		rod(self,shoulder,hand,0.076,coat)
-		rod(self,shoulder.lerp(hand,0.72),shoulder.lerp(hand,0.88),0.082,gold)
+		var parent = arm if side==1 else self
+		var origin = arm.position if side==1 else Vector3.ZERO
+		rod(parent,shoulder-origin,hand-origin,0.076,coat)
+		rod(parent,shoulder.lerp(hand,0.72)-origin,shoulder.lerp(hand,0.88)-origin,0.082,gold)
 		part(self,shoulder,Vector3(0.107,0.048,0.10),gold)
-		part(self,hand,Vector3.ONE*0.074,pink)
+		part(parent,hand-origin,Vector3.ONE*0.074,pink)
 		var ear = Vector3(side*0.241,0.172,-0.038)
 		part(head,ear,Vector3(0.173,0.176,0.085),fur)
 		part(head,ear+Vector3(0,0,0.044),Vector3(0.133,0.14,0.056),pink)
@@ -108,16 +116,62 @@ func _ready():
 	glow.omni_range = 4.2
 	glow.light_color = Color("ffb155")
 	lamp.add_child(glow)
+	var groups = [self,head,arm,lamp,eyes[0],eyes[1]]
+	for i in groups.size():
+		combine(groups[i],i)
+
+# Keep independently animated parts separate. Share rigid meshes across the patrol.
+func combine(parent,index):
+	var builders = {}
+	var build = not model_cache.has(index)
+	for node in parent.get_children():
+		if not node is MeshInstance3D:
+			continue
+		if build:
+			var material = node.material_override
+			if not builders.has(material):
+				var tool = SurfaceTool.new()
+				tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+				tool.set_material(material)
+				builders[material] = tool
+			builders[material].append_from(node.mesh,0,node.transform)
+		node.free()
+	if build:
+		model_cache[index] = []
+		for mat in builders:
+			var mesh = builders[mat].commit()
+			mesh.surface_set_material(0,mat)
+			model_cache[index].append(mesh)
+	for mesh in model_cache[index]:
+		var item = MeshInstance3D.new()
+		item.mesh = mesh
+		item.visibility_range_end = 48.0
+		item.visibility_range_end_margin = 3.0
+		parent.add_child(item)
 
 func _process(delta):
 	time += delta
 	var camera = get_viewport().get_camera_3d()
 	if camera:
 		var p = to_local(camera.global_position)
+		var distance = p.length()
+		glow.visible = distance < 22.0
+		if distance > 6.5:
+			waiting = true
+		if distance > 24.0:
+			return
+		if distance < 4.7 and waiting:
+			waiting = false
+			salute = 0.0
+		salute = minf(2.0,salute+delta)
 		var weight = 1.0-smoothstep(4.5,8.0,p.length())
 		head.rotation.y = lerp_angle(head.rotation.y,clampf(atan2(p.x,p.z),-0.98,0.98)*weight,1.0-exp(-5.0*delta))
 		head.rotation.x = -0.24*weight+0.04*sin(time*2)
+	var lift = smoothstep(0.0,0.55,salute)*(1.0-smoothstep(1.05,1.95,salute))
+	head.rotation.x += 0.23*sin(PI*clampf((salute-0.25)/0.83,0.0,1.0))
+	arm.rotation.z = lift*0.54
+	lamp.position = arm.transform*Vector3(0.215,0.10,0.22)
 	for e in eyes:
 		e.scale.y = 0.06+0.94*smoothstep(0.0,0.105,abs(fmod(time,3.8)-2.2))
 	lamp.rotation.z = 0.115*sin(time*2.3)
-	glow.light_energy = 0.94+0.055*sin(time*4.2)
+	glow.light_energy = 0.94+0.42*lift+0.055*sin(time*4.2)

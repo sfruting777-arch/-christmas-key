@@ -294,64 +294,21 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   07      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   08      %d FPS" % Engine.get_frames_per_second()
 
 func lanterns():
-	var brass = StandardMaterial3D.new()
-	brass.albedo_color = Color("885126")
-	brass.metallic = 0.55
-	var iron = StandardMaterial3D.new()
-	iron.albedo_color = Color("302631")
-	var glass = StandardMaterial3D.new()
-	glass.emission_enabled = true
-	glass.emission = Color("ffab43")
-	glass.emission_energy_multiplier = 3.4
-	var cap = StandardMaterial3D.new()
-	cap.albedo_color = Color("e2edff")
-	var sites = []
-	for i in 8:
-		var z = 28.0-11*i
-		if z < -44:
-			z += 88
-		if i == 0:
-			var keeper = preload("res://keeper.gd").new()
-			keeper.name = "Keeper"
-			keeper.position = point(path_x(z)+3.32,z)
-			keeper.rotation.y = -1.03
-			add_child(keeper)
-			continue
-		if z == 6.0:
-			continue
-		sites.append(point(path_x(z)+(3.32 if i%2==0 else -3.32),z))
-	for part in [[0.43,1.34,0.076,0.052,iron],[0.13,0.44,0.17,0.11,iron],[0.38,0.055,0.13,0.13,brass],[1.02,0.13,0.07,0.20,brass],[1.12,0.075,0.205,0.18,iron],[1.34,0.38,0.134,0.186,glass],[1.56,0.06,0.245,0.24,brass],[1.67,0.18,0.25,0.055,iron],[1.71,0.145,0.234,0.066,cap],[1.81,0.09,0.066,0.022,brass]]:
-		var mesh = CylinderMesh.new()
-		mesh.height = part[1]
-		mesh.bottom_radius = part[2]
-		mesh.top_radius = part[3]
-		mesh.material = part[4]
-		mesh.radial_segments = 8
-		var poses = []
-		for p in sites:
-			poses.append(Transform3D(Basis.IDENTITY,p+Vector3.UP*part[0]))
-		batch(mesh,poses)
-	var bars = CylinderMesh.new()
-	bars.height = 0.41
-	bars.top_radius = 0.012
-	bars.bottom_radius = 0.012
-	bars.material = iron
-	var frames = []
-	for p in sites:
-		for j in 6:
-			var b = Basis(Vector3.UP,j*TAU/6)
-			frames.append(Transform3D(b*Basis(Vector3.FORWARD,0.13),p+b*Vector3(0.167,1.34,0)))
-		var light = OmniLight3D.new()
-		light.position = p+Vector3.UP*1.34
-		light.light_color = Color("ff983e")
-		light.light_energy = 2.85
-		light.omni_range = 5.4
-		light.omni_attenuation = 1.25
-		add_child(light)
-	batch(bars,frames)
+	var model_cache = {}
+	var stations = [28.0,17.0,-5.0,-16.0,-27.0,-38.0,39.0]
+	for i in stations.size():
+		var z = stations[i]
+		var side = 1.0 if i%2==0 else -1.0
+		var keeper = preload("res://keeper.gd").new()
+		keeper.name = "Keeper%d" % i
+		keeper.position = point(path_x(z)+3.32*side,z)
+		keeper.rotation.y = -1.03*side
+		keeper.time = i*1.37
+		keeper.model_cache = model_cache
+		add_child(keeper)
 
 func holiday_tree(trunks):
 	var base_pos = point(2.58,5.0)
