@@ -129,11 +129,16 @@ func make_key():
 	key_tube(tool,points,0.038)
 	key_tube(tool,[Vector3(-0.16,0.105,0),Vector3(0.16,0.105,0)],0.032)
 	key_tube(tool,[Vector3(-0.14,-0.09,0),Vector3(0,-0.25,0),Vector3(0.14,-0.09,0)],0.034)
-	key_tube(tool,[Vector3(0,-0.25,0),Vector3(0,-0.39,0)],0.026)
-	for y in [-0.325,-0.375]:
-		var tooth = BoxMesh.new()
-		tooth.size = Vector3(0.069 if y< -0.35 else 0.052,0.027,0.044)
-		tool.append_from(tooth,0,Transform3D(Basis.IDENTITY,Vector3(tooth.size.x/2,y,0)))
+	key_tube(tool,[Vector3(0,-0.25,0),Vector3(0,-0.44,0)],0.018)
+	# A thin warded bit with three levels and open notches.
+	key_bit(tool,PackedVector2Array([
+		Vector2(0.012,-0.295),Vector2(0.120,-0.295),
+		Vector2(0.120,-0.323),Vector2(0.074,-0.323),
+		Vector2(0.074,-0.343),Vector2(0.142,-0.343),
+		Vector2(0.142,-0.403),Vector2(0.109,-0.403),
+		Vector2(0.109,-0.377),Vector2(0.078,-0.377),
+		Vector2(0.078,-0.428),Vector2(0.012,-0.428)
+	]))
 	var model = MeshInstance3D.new()
 	model.mesh = tool.commit()
 	key.add_child(model)
@@ -163,7 +168,7 @@ func key_tube(destination,points,radius):
 			var k=(j+1)%profile.size()
 			var edge=(profile[k]-profile[j]).normalized()
 			var normal=Vector2(edge.y,-edge.x)
-			for corner in [Vector2i(i,j),Vector2i(i+1,j),Vector2i(i+1,k),Vector2i(i,j),Vector2i(i+1,k),Vector2i(i,k)]:
+			for corner in [Vector2i(i,j),Vector2i(i+1,k),Vector2i(i+1,j),Vector2i(i,j),Vector2i(i,k),Vector2i(i+1,k)]:
 				tool.set_normal(sideways_axes[corner.x]*normal.x+Vector3.BACK*normal.y)
 				tool.add_vertex(rings[corner.x][corner.y])
 	for end in [0,points.size()-1]:
@@ -171,7 +176,7 @@ func key_tube(destination,points,radius):
 		for j in profile.size():
 			var a=rings[end][j]
 			var b=rings[end][(j+1)%profile.size()]
-			if (a-points[end]).cross(b-points[end]).dot(outward)<0:
+			if (a-points[end]).cross(b-points[end]).dot(outward)>0:
 				var swap=a
 				a=b
 				b=swap
@@ -180,6 +185,64 @@ func key_tube(destination,points,radius):
 				tool.add_vertex(vertex)
 	tool.index()
 	destination.append_from(tool.commit(),0,Transform3D.IDENTITY)
+
+func key_bit(destination,outline):
+	# Inset faces and sloping edges make the cutouts legible at close range.
+	var area=0.0
+	for i in outline.size():
+		area+=outline[i].cross(outline[(i+1)%outline.size()])
+	if area<0:
+		outline.reverse()
+	var inset=PackedVector2Array()
+	var bevel=0.003
+	var depth=0.012
+	for i in outline.size():
+		var previous=(outline[i]-outline[(i-1+outline.size())%outline.size()]).normalized()
+		var next=(outline[(i+1)%outline.size()]-outline[i]).normalized()
+		var na=Vector2(-previous.y,previous.x)
+		var nb=Vector2(-next.y,next.x)
+		var bisector=na+nb
+		inset.append(outline[i]+bisector*bevel/maxf(0.1,bisector.dot(nb)))
+	var tool=SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var indices=Geometry2D.triangulate_polygon(inset)
+	for side in [-1,1]:
+		for i in range(0,indices.size(),3):
+			var triangle=[]
+			for j in 3:
+				var p=inset[indices[i+j]]
+				triangle.append(Vector3(p.x,p.y,side*depth))
+			bit_face(tool,triangle[0],triangle[1],triangle[2],Vector3.BACK*side)
+	for i in outline.size():
+		var j=(i+1)%outline.size()
+		var edge=(outline[j]-outline[i]).normalized()
+		var outward=Vector3(edge.y,-edge.x,0)
+		var a=Vector3(outline[i].x,outline[i].y,depth-bevel)
+		var b=Vector3(outline[j].x,outline[j].y,depth-bevel)
+		var c=Vector3(a.x,a.y,-a.z)
+		var d=Vector3(b.x,b.y,-b.z)
+		bit_face(tool,a,c,d,outward)
+		bit_face(tool,a,d,b,outward)
+		for side in [-1,1]:
+			var outer_a=Vector3(a.x,a.y,side*(depth-bevel))
+			var outer_b=Vector3(b.x,b.y,side*(depth-bevel))
+			var inner_a=Vector3(inset[i].x,inset[i].y,side*depth)
+			var inner_b=Vector3(inset[j].x,inset[j].y,side*depth)
+			var normal=(outward+Vector3.BACK*side).normalized()
+			bit_face(tool,outer_a,outer_b,inner_b,normal)
+			bit_face(tool,outer_a,inner_b,inner_a,normal)
+	tool.index()
+	destination.append_from(tool.commit(),0,Transform3D.IDENTITY)
+
+func bit_face(tool,a,b,c,normal):
+	# Godot front faces use clockwise winding.
+	if (b-a).cross(c-a).dot(normal)>0:
+		var swap=b
+		b=c
+		c=swap
+	for p in [a,b,c]:
+		tool.set_normal(normal)
+		tool.add_vertex(p)
 
 func _process(_dt):
 	var clock = Time.get_ticks_msec()*0.001
