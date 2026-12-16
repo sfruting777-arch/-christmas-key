@@ -16,8 +16,11 @@ var gaze = 0.0
 var fur = ShaderMaterial.new()
 var start = Vector3.ZERO
 var progress = -1.0
+var sounds = preload("res://wildlife_audio.gd").new()
 
 func build():
+	add_child(sounds)
+	sounds.setup(self)
 	add_child(pivot)
 	var model
 	if bird:
@@ -62,6 +65,7 @@ func _process(dt):
 	if dist>32 and progress<0:
 		return
 	if bird:
+		sounds.update_owl(dt,dist)
 		var attention = 1.0-smoothstep(5.0,13.0,dist)
 		var target = clampf(atan2(delta_eye.x,delta_eye.z-0.13),-1.39,0.53)
 		gaze = lerpf(gaze,target*attention,1.0-exp(-3.4*dt))
@@ -100,6 +104,7 @@ func _process(dt):
 	pivot.scale = Vector3(1,1-0.09*lift,1+0.13*lift)
 	fur.set_shader_parameter("lift",lift)
 	if t>=1:
+		sounds.landing()
 		hop_index+=1
 		progress = 0.19
 		if hop_index==route.size()-1:
