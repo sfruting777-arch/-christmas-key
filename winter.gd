@@ -10,6 +10,7 @@ var right = -1
 var rng = RandomNumberGenerator.new()
 var princess = preload("res://princess.gd").new()
 var princess_ready = false
+var princess_tracks
 var orbit_yaw = -0.43
 var orbit_pitch = -0.20
 var camera_target = Vector3.ZERO
@@ -343,6 +344,12 @@ func _ready():
 		camera_target = princess.position + Vector3.UP*0.92
 		update_princess_camera(0.0)
 		footsteps.stride = 0.45
+		princess_tracks = preload("res://princess_tracks.gd").new()
+		princess_tracks.name = "PrincessTracks"
+		princess_tracks.world = self
+		add_child(princess_tracks)
+		princess_tracks.prepare()
+		princess.foot_contact.connect(princess_tracks.stamp)
 	var layer = CanvasLayer.new()
 	add_child(layer)
 	layer.add_child(hud)
@@ -391,6 +398,7 @@ func _process(dt):
 	powder_fall(dt)
 	var move = (stick+Input.get_vector("ui_left","ui_right","ui_up","ui_down")).limit_length()
 	if princess_ready:
+		princess_tracks.advance(dt)
 		update_princess(move,dt)
 	else:
 		var p = cam.position+Vector3(move.x,0,move.y).rotated(Vector3.UP,cam.rotation.y)*dt*5
@@ -409,7 +417,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   53      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   54      %d FPS" % Engine.get_frames_per_second()
 
 
 func update_princess(move: Vector2,dt: float):

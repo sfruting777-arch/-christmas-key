@@ -1,7 +1,13 @@
 extends Node3D
 
 const HEIGHT = 1.64
-const WALK_SPEED = 0.82
+const WALK_SPEED = 0.82 * 1.20
+const WALK_CADENCE = 0.94 * 1.20
+signal foot_contact(center: Vector3, forward: Vector3)
+var skeleton: Skeleton3D
+var foot_bones: Array[int] = []
+var toe_bones: Array[int] = []
+var previous_phase = 0.0
 var animation_player: AnimationPlayer
 var walking = false
 var loaded = false
@@ -31,6 +37,13 @@ func build() -> bool:
 			model.queue_free()
 			return false
 		animation_player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+	var skeletons = model.find_children("*", "Skeleton3D", true, false)
+	if not skeletons.is_empty():
+		skeleton = skeletons[0]
+		for side in ["Left", "Right"]:
+			foot_bones.append(skeleton.find_bone("mixamorig_%sFoot" % side))
+			toe_bones.append(skeleton.find_bone("mixamorig_%sToeBase" % side))
+	reduce_arm_swing()
 	for mesh in model.find_children("*", "MeshInstance3D", true, false):
 		mesh.extra_cull_margin = 0.65
 	animation_player.play("Idle")
@@ -45,4 +58,49 @@ func move_animation(speed: float):
 	if is_walking != walking:
 		walking = is_walking
 		animation_player.play("Walking" if walking else "Idle", 0.18)
-	animation_player.speed_scale = clampf(speed / WALK_SPEED * 0.94, 0.2, 1.1) if walking else 1.0
+		previous_phase = 0.0
+	animation_player.speed_scale = clampf(speed / WALK_SPEED * WALK_CADENCE, 0.2, 1.32) if walking else 1.0
+	if walking:
+		check_foot_contacts()
+
+func reduce_arm_swing():
+	# Reduce angular offsets relative to the standing pose by exactly 15%.
+	var walk = animation_player.get_animation("Walking")
+	var idle = animation_player.get_animation("Idle")
+	for track in walk.get_track_count():
+		if walk.track_get_type(track) != Animation.TYPE_ROTATION_3D:
+			continue
+		var path = walk.track_get_path(track)
+		var bone = str(path)
+		if not (bone.ends_with("Arm") or bone.ends_with("ForeArm") or bone.ends_with("Shoulder")):
+			continue
+		var idle_track = idle.find_track(path,Animation.TYPE_ROTATION_3D)
+		if idle_track < 0:
+			continue
+		var neutral: Quaternion = idle.track_get_key_value(idle_track,0)
+		for key in walk.track_get_key_count(track):
+			var q: Quaternion = walk.track_get_key_value(track,key)
+			walk.track_set_key_value(track,key,neutral.slerp(q,0.85).normalized())
+
+func check_foot_contacts():
+	if skeleton == null or foot_bones.size() != 2:
+		return
+	if animation_player.current_animation != "Walking":
+		return
+	var length_m = animation_player.current_animation_length
+	if length_m <= 0.0:
+		return
+	var phase = animation_player.current_animation_position / length_m
+	# The prepared clip plants the left foot at quarter-cycle and right at three quarters.
+	for side in 2:
+		var contact = 0.25 + side * 0.5
+		var crossed = (previous_phase < contact and phase >= contact) if phase >= previous_phase else (previous_phase < contact or phase >= contact)
+		if crossed and foot_bones[side]>=0 and toe_bones[side]>=0:
+			var ankle = skeleton.to_global(skeleton.get_bone_global_pose(foot_bones[side]).origin)
+			var toe = skeleton.to_global(skeleton.get_bone_global_pose(toe_bones[side]).origin)
+			var forward = Vector3(toe.x-ankle.x,0,toe.z-ankle.z).normalized()
+			var body_forward = global_transform.basis.z.normalized()
+			if forward.dot(body_forward)<0.7:
+				forward = body_forward
+			foot_contact.emit(ankle+forward*0.022,forward)
+	previous_phase = phase
