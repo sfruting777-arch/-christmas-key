@@ -147,10 +147,10 @@ func _process(dt):
 		lights[i].light_energy=lerpf(0.38,1.02,breath)
 	for i in candle_tops.size():
 		var flicker=1.0+0.10*sin(elapsed*7.1+i*1.9)+0.055*sin(elapsed*12.7+i)
-		var tilt=0.006*sin(elapsed*3.1+i*2.1)
+		var tilt=0.0036*sin(elapsed*3.1+i*2.1)
 		for layer in flames.size():
-			var scale=Vector3(0.029,0.075*flicker,0.029) if layer==0 else Vector3(0.014,0.047*flicker,0.014)
-			var p=candle_tops[i]+Vector3(tilt,0.068 if layer==0 else 0.042,0)
+			var scale=Vector3(0.0174,0.045*flicker,0.0174) if layer==0 else Vector3(0.0084,0.0282*flicker,0.0084)
+			var p=candle_tops[i]+Vector3(tilt,0.041 if layer==0 else 0.025,0)
 			flames[layer].set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(scale),p))
 	for i in candle_lights.size():
 		candle_lights[i].light_energy=0.50+0.035*sin(elapsed*7.1+i*1.9)
@@ -164,45 +164,68 @@ func _process(dt):
 		sparks.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*maxf(0.001,fade)),p))
 
 
-func make_candles(gold,thread):
-	var wax=material("ffedc8")
-	var wick=material("30232a")
-	for group in 6:
-		var angle=lerpf(-1.48,1.48,group/5.0)
-		for pair in 2:
-			var radius=1.88+pair*0.15
-			var p=Vector3(sin(angle)*radius,0,cos(angle)*radius)
-			p.x+=pair*0.12
-			p.y=world.ground(global_position.x+p.x,global_position.z+p.z)-global_position.y
-			var height=0.28+0.16*pair+0.035*sin(group*4.3)
-			var holder=CylinderMesh.new()
-			holder.top_radius=0.089
-			holder.bottom_radius=0.10
-			holder.height=0.034
-			holder.radial_segments=20
-			append(holder,gold,Transform3D(Basis.IDENTITY,p+Vector3.UP*0.017))
-			var candle=CylinderMesh.new()
-			candle.top_radius=0.055
-			candle.bottom_radius=0.061
-			candle.height=height
-			candle.radial_segments=20
-			append(candle,wax,Transform3D(Basis.IDENTITY,p+Vector3.UP*(0.034+height/2)))
-			var top=p+Vector3.UP*(height+0.034)
-			bar(top,top+Vector3.UP*0.024,0.003,wick)
-			for drip in 3:
-				var a=drip*2.1+group
-				var start=top+Vector3(sin(a)*0.054,-0.012,cos(a)*0.054)
-				bar(start,start-Vector3.UP*(0.025+0.02*drip),0.008,wax)
-			candle_tops.append(top)
-		if group%2==0:
-			var light=OmniLight3D.new()
-			light.position=candle_tops.back()+Vector3.UP*0.10
-			light.light_color=Color("ffbc66")
-			light.light_energy=0.5
-			light.omni_range=1.35
-			light.shadow_enabled=false
-			add_child(light)
-			candle_lights.append(light)
+func collect_candle(node,transform,parts):
+	var pose=transform
+	if node is Node3D:
+		pose=transform*node.transform
+	if node is MeshInstance3D:
+		parts.append([node.mesh,pose])
+	for child in node.get_children():
+		collect_candle(child,pose,parts)
+
+func make_candles(_gold,_thread):
+	var document=GLTFDocument.new()
+	var state=GLTFState.new()
+	var error=document.append_from_buffer(FileAccess.get_file_as_bytes("res://candle.glb"),"",state)
+	if error!=OK:
+		push_error("Candle GLB could not load")
+		return
+	var source=document.generate_scene(state)
+	var parts=[]
+	collect_candle(source,Transform3D.IDENTITY,parts)
+	var bounds=AABB()
+	var first=true
+	for part in parts:
+		var box=part[1]*part[0].get_aabb()
+		bounds=box if first else bounds.merge(box)
+		first=false
+	var height=0.24
+	var factor=height/bounds.size.y
+	var shift=Vector3(-bounds.get_center().x,-bounds.position.y,-bounds.get_center().z)*factor
+	var tool=SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_material(parts[0][0].surface_get_material(0))
+	for part in parts:
+		for surface in part[0].get_surface_count():
+			tool.append_from(part[0],surface,Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*factor),shift)*part[1])
+	var mesh=tool.commit()
+	source.free()
+	var candles=MultiMesh.new()
+	candles.transform_format=MultiMesh.TRANSFORM_3D
+	candles.mesh=mesh
+	candles.instance_count=8
+	var angles=[-1.35,-0.96,-0.57,-0.19,0.19,0.57,0.96,1.35]
+	for i in 8:
+		var angle=angles[i]
+		var p=Vector3(sin(angle)*1.95,0,cos(angle)*1.95)
+		p.y=world.ground(global_position.x+p.x,global_position.z+p.z)-global_position.y
+		candles.set_instance_transform(i,Transform3D(Basis(Vector3.UP,angle),p))
+		candle_tops.append(p+Vector3.UP*(height-0.018))
+	var row=MultiMeshInstance3D.new()
+	row.name="CandleModels"
+	row.multimesh=candles
+	add_child(row)
+	for side in [-1,1]:
+		var angle=side*0.78
+		var light=OmniLight3D.new()
+		light.position=Vector3(sin(angle)*1.95,0,cos(angle)*1.95)
+		light.position.y=world.ground(global_position.x+light.position.x,global_position.z+light.position.z)-global_position.y+height
+		light.light_color=Color("ffbc66")
+		light.light_energy=0.42
+		light.omni_range=1.4
+		light.shadow_enabled=false
+		add_child(light)
+		candle_lights.append(light)
 	for layer in 2:
 		var mat=StandardMaterial3D.new()
 		mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
