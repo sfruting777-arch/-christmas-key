@@ -12,10 +12,19 @@ var rng = RandomNumberGenerator.new()
 func path_x(z):
 	return 4.0*sin(z*0.14)
 
+func width_at(z):
+	return 1.72+0.13*sin(z*0.57)+0.08*sin(z*1.13)
+
 func ground(x,z):
-	var d = abs(x-path_x(z))*smoothstep(6.0,11.0,Vector2(x-2.58,z-5.0).length())
+	var d = abs(x-path_x(z))/sqrt(1.0+pow(0.56*cos(z*0.14),2))
+	var clearing = smoothstep(4.8,10.0,Vector2(x-2.58,z-5.0).length())
 	var rim = smoothstep(44.0,74.0,max(abs(x),abs(z)))
-	return rim*(15+3*sin(x*0.18)+4*cos(z*0.23+x*0.09))+0.22*smoothstep(1.15,2.1,d)+0.055*sin(x*2.2+z)*sin(z*1.3)+0.46*sin(z*0.21)+smoothstep(2.0,8.0,d)*(1.7+sin(x*0.48+z*0.19)+0.72*cos(z*0.65-x*0.21)+0.18*sin(x*1.6+z))
+	var edge = d-width_at(z)+0.09*sin(1.6*x+z)
+	var shoulder = smoothstep(-0.48,1.05,edge)
+	var drifts = 0.38+0.10*sin(1.31*x+0.6*z)+0.085*cos(1.7*z-0.4*x)
+	var woods = smoothstep(3.1,8.5,d)*(1.6+0.94*sin(x*0.48+z*0.19)+0.65*cos(z*0.65-x*0.21)+0.15*sin(x*1.6+z))
+	var ripples = (0.015+0.042*shoulder)*sin(x*2.2+z)*sin(z*1.3)
+	return rim*(15+3*sin(x*0.18)+4*cos(z*0.23+x*0.09))+clearing*(shoulder*drifts+woods)+ripples+0.46*sin(z*0.21)
 
 func point(x,z):
 	return Vector3(x,ground(x,z),z)
@@ -187,6 +196,13 @@ func _ready():
 	land.mesh = finish(s)
 	var shader = ShaderMaterial.new()
 	shader.shader = preload("res://snow.gdshader")
+	var powder = FastNoiseLite.new()
+	powder.seed = 2412
+	powder.frequency = 0.082
+	powder.fractal_octaves = 4
+	var grains = powder.get_seamless_image(512,512)
+	grains.generate_mipmaps()
+	shader.set_shader_parameter("powder",ImageTexture.create_from_image(grains))
 	land.material_override = shader
 	add_child(land)
 	var trees = {}
@@ -278,7 +294,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   05      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   06      %d FPS" % Engine.get_frames_per_second()
 
 func lanterns():
 	var brass = StandardMaterial3D.new()
@@ -299,7 +315,7 @@ func lanterns():
 			z += 88
 		if z == 6.0:
 			continue
-		sites.append(point(path_x(z)+(2.12 if i%2==0 else -2.12),z))
+		sites.append(point(path_x(z)+(3.32 if i%2==0 else -3.32),z))
 	for part in [[0.43,1.34,0.076,0.052,iron],[0.13,0.44,0.17,0.11,iron],[0.38,0.055,0.13,0.13,brass],[1.02,0.13,0.07,0.20,brass],[1.12,0.075,0.205,0.18,iron],[1.34,0.38,0.134,0.186,glass],[1.56,0.06,0.245,0.24,brass],[1.67,0.18,0.25,0.055,iron],[1.71,0.145,0.234,0.066,cap],[1.81,0.09,0.066,0.022,brass]]:
 		var mesh = CylinderMesh.new()
 		mesh.height = part[1]
