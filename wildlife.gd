@@ -1,6 +1,6 @@
 extends Node3D
 
-static var owl_scene: PackedScene
+static var animal_scenes={}
 
 var bird = false
 var flank = 1
@@ -22,23 +22,27 @@ func build():
 	add_child(sounds)
 	sounds.setup(self)
 	add_child(pivot)
-	var model
-	if bird:
-		if owl_scene == null:
-			# Decode embedded textures once and share the mesh across all three owls.
-			var document = GLTFDocument.new()
-			var state = GLTFState.new()
-			var error = document.append_from_buffer(FileAccess.get_file_as_bytes("res://owl.glb"),"",state)
-			if error != OK:
-				push_error("Could not read owl.glb: %s" % error)
-				return
-			var decoded = document.generate_scene(state)
-			owl_scene = PackedScene.new()
-			owl_scene.pack(decoded)
-			decoded.free()
-		model = owl_scene.instantiate()
-	else:
-		model = preload("res://rabbit.glb").instantiate()
+	var path="res://owl.glb" if bird else "res://rabbit.glb"
+	if not animal_scenes.has(path):
+		# Read embedded model data directly, without an editor import-cache dependency.
+		var document=GLTFDocument.new()
+		var state=GLTFState.new()
+		var error=document.append_from_buffer(FileAccess.get_file_as_bytes(path),"",state)
+		if error!=OK:
+			push_error("Could not read %s: %s" % [path,error])
+			return
+		var decoded=document.generate_scene(state)
+		if decoded==null:
+			push_error("Could not create model scene: %s" % path)
+			return
+		var packed=PackedScene.new()
+		error=packed.pack(decoded)
+		decoded.free()
+		if error!=OK:
+			push_error("Could not cache model scene: %s" % path)
+			return
+		animal_scenes[path]=packed
+	var model=animal_scenes[path].instantiate()
 	pivot.add_child(model)
 	var body = model if model is MeshInstance3D else model.find_children("*","MeshInstance3D")[0]
 	fur.shader = preload("res://owl.gdshader") if bird else preload("res://rabbit.gdshader")
