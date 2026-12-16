@@ -12,39 +12,33 @@ func _init():
 		tool.set_smooth_group(0)
 
 func bark():
-	var grain=FastNoiseLite.new()
-	grain.seed=836
-	grain.frequency=0.04
-	grain.fractal_octaves=3
-	var warp=grain.get_seamless_image(256,256)
-	var height=Image.create(256,256,false,Image.FORMAT_RF)
-	var img=Image.create(256,256,false,Image.FORMAT_RGB8)
-	for x in 256:
-		for y in 256:
-			var bend=(warp.get_pixel(x,y).r-0.5)*2.4
-			var seam=pow(0.5+0.5*sin(TAU*x/32.0+bend+0.18*sin(y*0.035)),10.0)
-			var fine=pow(0.5+0.5*sin(TAU*x/7.0+bend*1.7),12.0)
-			var flakes=warp.get_pixel(x,y).r
-			var value=clampf(0.66-0.43*seam-0.12*fine+0.15*(flakes-0.5),0.0,1.0)
-			height.set_pixel(x,y,Color(value,0,0))
-			var color=Color("211b1a").lerp(Color("96715a"),smoothstep(0.18,0.80,value))
-			img.set_pixel(x,y,color)
+	var grain = FastNoiseLite.new()
+	grain.seed = 836
+	grain.frequency = 0.065
+	grain.fractal_octaves = 4
+	var img = grain.get_seamless_image(256,256)
 	var relief=Image.create(256,256,false,Image.FORMAT_RGB8)
 	for x in 256:
 		for y in 256:
-			var dx=height.get_pixel((x+1)%256,y).r-height.get_pixel((x+255)%256,y).r
-			var dy=height.get_pixel(x,(y+1)%256).r-height.get_pixel(x,(y+255)%256).r
-			var n=Vector3(-dx*3.0,-dy*1.2,1.0).normalized()
+			var dx=img.get_pixel((x+1)%256,y).r-img.get_pixel((x+255)%256,y).r
+			var dy=img.get_pixel(x,(y+1)%256).r-img.get_pixel(x,(y+255)%256).r
+			var n=Vector3(-dx*2.1,-dy*0.65,1.0).normalized()
 			relief.set_pixel(x,y,Color(n.x*0.5+0.5,n.y*0.5+0.5,n.z*0.5+0.5))
-	img.generate_mipmaps()
 	relief.generate_mipmaps()
-	var mat=StandardMaterial3D.new()
-	mat.albedo_texture=ImageTexture.create_from_image(img)
-	mat.uv1_scale=Vector3(1.0,1.35,1.0)
-	mat.roughness=0.95
-	mat.normal_enabled=true
-	mat.normal_texture=ImageTexture.create_from_image(relief)
-	mat.normal_scale=0.85
+	img.convert(Image.FORMAT_RGB8)
+	for x in 256:
+		for y in 256:
+			var v = img.get_pixel(x,y).r
+			var c = Color("251c24").lerp(Color("82604c"),smoothstep(0.21,0.77,v))
+			img.set_pixel(x,y,c)
+	img.generate_mipmaps()
+	var mat = StandardMaterial3D.new()
+	mat.albedo_texture = ImageTexture.create_from_image(img)
+	mat.uv1_scale = Vector3(1.0,2.8,1.0)
+	mat.roughness = 0.97
+	mat.normal_enabled = true
+	mat.normal_texture = ImageTexture.create_from_image(relief)
+	mat.normal_scale = 0.55
 	return mat
 
 func strip(tool,a,b,tint):

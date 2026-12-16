@@ -106,7 +106,7 @@ func _process(dt):
 	fur.set_shader_parameter("lift",lift)
 	if t>=1:
 		sounds.landing()
-		get_parent().rabbit_tracks.landing(position,aim)
+		get_parent().rabbit_tracks.reveal(self,hop_index+1)
 		hop_index+=1
 		progress = 0.19
 		if hop_index==route.size()-1:

@@ -335,7 +335,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   43      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   44      %d FPS" % Engine.get_frames_per_second()
 
 func lanterns():
 	var model_cache = {}
@@ -602,7 +602,7 @@ func wildlife(trunks,trees,details):
 				var q = rabbit.start.lerp(rabbit_glade(),j/6.0)
 				rabbit.route.append(point(q.x,q.z))
 		prepare_snow(rabbit,trees)
-		rabbit_tracks.landing(rabbit.start,rabbit.route[1]-rabbit.route[0])
+		rabbit_tracks.prepare(rabbit)
 	for i in 3:
 		var z = [23.0,-9.0,-33.0][i]
 		var side = -1 if i%2 else 1
