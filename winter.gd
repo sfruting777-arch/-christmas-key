@@ -315,6 +315,10 @@ func _ready():
 		trees[cell].append(pose)
 	wildlife(trunks,trees,details)
 	details.install(self)
+	var test_fir=preload("res://test_fir.gd").new()
+	add_child(test_fir)
+	test_fir.build(self)
+	cam.look_at(test_fir.position+Vector3.UP*2.0,Vector3.UP)
 	var layer = CanvasLayer.new()
 	add_child(layer)
 	layer.add_child(hud)
@@ -374,7 +378,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   45      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   46      %d FPS" % Engine.get_frames_per_second()
 
 func lanterns():
 	var model_cache = {}
