@@ -264,7 +264,8 @@ func _ready():
 	trunk.top_radius = 0.04
 	trunk.radial_segments = 7
 	trunk.material = details.bark()
-	holiday_tree(trunks)
+	if SHOW_GRAND_TREE:
+		holiday_tree(trunks)
 	batch(trunk,trunks)
 	for group in trees:
 		var near_path = group.x in [-1,0]
@@ -332,7 +333,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   26      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   27      %d FPS" % Engine.get_frames_per_second()
 
 func lanterns():
 	var model_cache = {}
@@ -347,6 +348,9 @@ func lanterns():
 		keeper.time = i*1.37
 		keeper.model_cache = model_cache
 		add_child(keeper)
+
+# Stored for the final clearing. Enable when that scene is staged.
+const SHOW_GRAND_TREE = false
 
 func holiday_tree(trunks):
 	var base_pos = point(2.58,5.0)
