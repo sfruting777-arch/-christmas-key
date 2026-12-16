@@ -55,7 +55,7 @@ func _ready():
 	piece(Vector3(0,0.688,0.133),Vector3(0.205,0.045,0.024),"fff3da")
 	for i in 5:
 		piece(Vector3((i-2)*0.038,0.688,0.148),Vector3(0.005,0.038,0.004),dark)
-	piece(Vector3(0,0.625,0.07),Vector3(0.15,0.08,0.08),"eee7d9")
+	piece(Vector3(0,0.625,0.133),Vector3(0.15,0.08,0.08),"eee7d9")
 	piece(Vector3(0,0.77,0.147),Vector3(0.055,0.065,0.058),"dca481")
 	for side in [-1,1]:
 		piece(Vector3(side*0.073,0.819,0.12),Vector3(0.047,0.065,0.026),"faf7ec",true)
