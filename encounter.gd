@@ -48,6 +48,17 @@ func setup(w,hud: Control):
 	button.hide()
 	button.pressed.connect(begin)
 	laugh_clip = AudioStreamOggVorbis.load_from_file("res://thief_laugh.ogg")
+	mouse = preload("res://thief_mouse.gd").new()
+	mouse.name = "KeyThief"
+	world.add_child(mouse)
+	mouse.hide()
+	laugh = AudioStreamPlayer3D.new()
+	laugh.name = "MischievousLaugh"
+	laugh.stream = laugh_clip
+	laugh.unit_size = 3.5
+	laugh.max_distance = 18.0
+	laugh.volume_db = -8.0
+	mouse.add_child(laugh)
 	notice = Label.new()
 	hud.add_child(notice)
 	notice.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
@@ -111,17 +122,6 @@ func begin():
 	waiting = world.point(3.67,9.25)
 	mouse_shot = aim(Vector3(5.05,height+1.37,10.2),Vector3(3.53,height+.78,7.92))
 	escape_shot = aim(Vector3(5.02,waiting.y+1.12,10.70),waiting+Vector3.UP*.30)
-	mouse = preload("res://thief_mouse.gd").new()
-	mouse.name = "KeyThief"
-	world.add_child(mouse)
-	mouse.hide()
-	laugh = AudioStreamPlayer3D.new()
-	laugh.name = "MischievousLaugh"
-	laugh.stream = laugh_clip
-	laugh.unit_size = 3.5
-	laugh.max_distance = 18.0
-	laugh.volume_db = -8.0
-	mouse.add_child(laugh)
 	phase = 0
 	time = 0.0
 
@@ -184,16 +184,18 @@ func advance(dt: float):
 		world.cam.fov = lerpf(REACH_FOV,55.0,smooth_fraction(t))
 		if t>=1:
 			phase = 5
+			mouse.set_running(true)
 			time = 0.0
 			notice.text = "Мышка украла ключ!"
 			notice.show()
 	elif phase == 5:
 		var t = clampf(time/1.20,0,1)
 		var p = landing.lerp(waiting,t)
-		mouse.position = world.point(p.x,p.z)+Vector3.UP*.10*absf(sin(t*TAU*3.0))
+		mouse.position = world.point(p.x,p.z)
 		mouse.rotation.y = atan2(waiting.x-landing.x,waiting.z-landing.z)
 		world.cam.transform = mouse_shot.interpolate_with(escape_shot,smooth_fraction(t))
 		if t>=1:
+			mouse.set_running(false)
 			mouse.rotation.y = atan2(stage.x-waiting.x,stage.z-waiting.z)
 			princess.finish_reach()
 			return_from = world.cam.transform
