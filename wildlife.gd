@@ -1,5 +1,7 @@
 extends Node3D
 
+static var owl_scene: PackedScene
+
 var bird = false
 var flank = 1
 var route = []
@@ -17,14 +19,30 @@ var progress = -1.0
 
 func build():
 	add_child(pivot)
-	var scene = preload("res://owl.glb") if bird else preload("res://rabbit.glb")
-	var model = scene.instantiate()
+	var model
+	if bird:
+		if owl_scene == null:
+			# Decode embedded textures once and share the mesh across all three owls.
+			var document = GLTFDocument.new()
+			var state = GLTFState.new()
+			var error = document.append_from_buffer(FileAccess.get_file_as_bytes("res://owl.glb"),"",state)
+			if error != OK:
+				push_error("Could not read owl.glb: %s" % error)
+				return
+			var decoded = document.generate_scene(state)
+			owl_scene = PackedScene.new()
+			owl_scene.pack(decoded)
+			decoded.free()
+		model = owl_scene.instantiate()
+	else:
+		model = preload("res://rabbit.glb").instantiate()
 	pivot.add_child(model)
 	var body = model if model is MeshInstance3D else model.find_children("*","MeshInstance3D")[0]
 	fur.shader = preload("res://owl.gdshader") if bird else preload("res://rabbit.gdshader")
 	fur.set_shader_parameter("feathers" if bird else "fur",body.get_active_material(0).albedo_texture)
 	body.material_override = fur
-	body.visibility_range_end = 35
+	body.visibility_range_end = 0 if bird else 35
+	body.extra_cull_margin = 1.0
 	if bird:
 		model.scale = Vector3.ONE*0.88
 		model.rotation.y = -PI/2

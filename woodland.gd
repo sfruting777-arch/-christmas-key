@@ -39,21 +39,30 @@ func strip(tool,a,b,tint):
 func limb(points,radii,cover):
 	var last = []
 	var cap = []
-	var steps = 10 if cover else 5
-	for j in points.size():
-		var axis = (points[mini(j+1,points.size()-1)]-points[maxi(0,j-1)]).normalized()
+	var steps = 16 if cover else 8
+	var sections = []
+	var thickness = []
+	for i in points.size()-1:
+		for k in 5:
+			var t = k/5.0
+			sections.append(points[i].cubic_interpolate(points[i+1],points[maxi(0,i-1)],points[mini(i+2,points.size()-1)],t))
+			thickness.append(lerpf(radii[i],radii[i+1],t))
+	sections.append(points.back())
+	thickness.append(radii.back())
+	for j in sections.size():
+		var axis = (sections[mini(j+1,sections.size()-1)]-sections[maxi(0,j-1)]).normalized()
 		var side = axis.cross(Vector3.UP).normalized()
 		var up = side.cross(axis)
 		var ring = []
 		var top = []
 		for k in steps+1:
 			var angle = TAU*(k%steps)/steps
-			var r = radii[j]*(1.0+0.07*sin(k%steps*3.7+j))
-			ring.append(points[j]+r*(side*cos(angle)+up*sin(angle)))
+			var r = thickness[j]*(1.0+0.025*sin(k%steps*3.7+j*0.2))
+			ring.append(sections[j]+r*(side*cos(angle)+up*sin(angle)))
 			if cover:
-				var width = 1.85 if points.size()==8 and j in [3,4,5] else 1.07
+				var width = 1.85 if points.size()==8 and j>=15 and j<=25 else 1.07
 				var a = PI*(1.17*k/steps-0.085)
-				top.append(points[j]+r*(width*side*cos(a)+up*(0.48+1.02*sin(a))))
+				top.append(sections[j]+r*(width*side*cos(a)+up*(0.48+1.02*sin(a))))
 		if j:
 			strip(wood,last,ring,Color("594039"))
 			if cover:
