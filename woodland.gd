@@ -130,6 +130,9 @@ func install(world):
 						clear = false
 		if clear:
 			rowan(p)
+	commit_to(world)
+
+func commit_to(world):
 	for tool in [wood]:
 		tool.set_smooth_group(0)
 		tool.index()

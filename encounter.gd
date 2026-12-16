@@ -16,7 +16,6 @@ const REFRAME_TIME = 0.95
 const REACH_TIME = 2.15
 const CLOSE_FOV = 40.0
 const REACH_FOV = 49.0
-var notice: Label
 var active = false
 var completed = false
 var stage = Vector3.ZERO
@@ -63,21 +62,6 @@ func setup(w,hud: Control):
 	laugh.max_distance = 18.0
 	laugh.volume_db = -8.0
 	mouse.add_child(laugh)
-	notice = Label.new()
-	hud.add_child(notice)
-	notice.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	notice.offset_left = -340
-	notice.offset_right = 340
-	notice.offset_top = 90
-	notice.offset_bottom = 150
-	notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	notice.add_theme_font_size_override("font_size",27)
-	notice.add_theme_color_override("font_color",Color("fff3d5"))
-	notice.add_theme_color_override("font_shadow_color",Color.BLACK)
-	notice.add_theme_constant_override("shadow_offset_x",2)
-	notice.add_theme_constant_override("shadow_offset_y",2)
-	notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	notice.hide()
 	tracks = preload("res://mouse_tracks.gd").new()
 	tracks.name = "MouseTracks"
 	world.add_child(tracks)
@@ -85,7 +69,7 @@ func setup(w,hud: Control):
 	chase = preload("res://mouse_chase.gd").new()
 	chase.name = "MouseChase"
 	add_child(chase)
-	chase.setup(world,mouse,tracks,notice)
+	chase.setup(world,mouse,tracks)
 
 func after_player(dt: float):
 	if chase != null:
@@ -205,8 +189,6 @@ func advance(dt: float):
 			phase = 5
 			mouse.set_running(true)
 			time = 0.0
-			notice.text = "Мышка украла ключ!"
-			notice.show()
 	elif phase == 5:
 		var t = clampf(time/2.05,0,1)
 		var p = landing.lerp(waiting,t)
@@ -239,5 +221,4 @@ func advance(dt: float):
 			completed = true
 			active = false
 			chase.begin()
-			notice.hide()
 			world.hud.queue_redraw()

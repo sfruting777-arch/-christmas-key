@@ -1,0 +1,254 @@
+extends "res://frozen_falls.gd"
+
+enum Phase { FOREST, WHITEOUT, REVEAL, SHORE, RETURN }
+var phase = Phase.FOREST
+var entered = false
+var locked = false
+var recovered = false
+var forest_nodes = []
+var world
+var resources: Array
+var veil: ColorRect
+var clock = 0.0
+var wide: Transform3D
+var follow: Transform3D
+var rest_fov: float
+var mouse
+var marker
+var key
+var origin: Vector3
+var hero_yaw: float
+var key_light: OmniLight3D
+var rush: AudioStreamPlayer3D
+var pickup_from: Transform3D
+var return_shot: Transform3D
+var hand_bone: int
+
+func setup(w,firs: Array,trunk: Mesh,snow: ShaderMaterial):
+	world = w
+	resources = [firs,trunk,snow]
+	veil = ColorRect.new()
+	veil.color = Color("c7deef")
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	veil.hide()
+	world.hud.add_child(veil)
+	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+func lock_controls():
+	clock = 0.0
+	locked = true
+	world.left = -1
+	world.right = -1
+	world.stick = Vector2.ZERO
+	world.princess.move_animation(0)
+	world.hud.queue_redraw()
+
+func begin():
+	if phase != Phase.FOREST:
+		return
+	lock_controls()
+	phase = Phase.WHITEOUT
+	veil.modulate.a = 0
+	veil.show()
+
+func arrive():
+	# The key is already attached to the mouse. Retire only the old scenery,
+	# keeping both actors, their skeletons, the sky and the touch controller.
+	for prop in forest_nodes:
+		prop.process_mode = Node.PROCESS_MODE_DISABLED
+		prop.queue_free()
+	forest_nodes.clear()
+	world.encounter.tracks.hide()
+	world.princess_tracks.advance(5.0)
+	entered = true
+	build(resources[0],resources[1],resources[2])
+	resources.clear()
+	world.player_obstacles = trunks
+	world.feature_obstacles.clear()
+	var berries = preload("res://woodland.gd").new()
+	for p in [Vector2(-4.92,9.31),Vector2(3.64,8.49),Vector2(4.22,8.66),
+			Vector2(8.8,5.05),Vector2(-8.54,4.65),Vector2(-5.48,13.16),Vector2(3.24,13.83)]:
+		berries.rowan(world.point(p.x,p.y))
+	berries.commit_to(world)
+	world.sun.rotation_degrees = Vector3(-24,-73,0)
+	world.cam.environment.fog_depth_begin = 12.0
+	world.cam.environment.fog_depth_end = 53.0
+	world.cam.environment.fog_light_color = Color("a9bfdc")
+	world.princess.position = world.point(-1.45,14.6)
+	world.orbit_yaw = -.065
+	world.orbit_pitch = -.245
+	world.princess.rotation.y = PI+world.orbit_yaw
+	mouse = world.encounter.mouse
+	mouse.position = world.point(-3.38,8.87)
+	mouse.set_running(false)
+	mouse.rotation.y = PI-.48
+	mouse.look_back(.9)
+	world.feature_obstacles.append(Vector3(mouse.position.x,.48,mouse.position.z))
+	key = world.encounter.key
+	marker = world.encounter.button
+	marker.pressed.disconnect(world.encounter.begin)
+	marker.pressed.connect(return_key)
+	rest_fov = world.cam.fov
+	world.update_princess_camera(0.)
+	follow = world.cam.transform
+	wide = Transform3D(Basis.IDENTITY,Vector3(-2.9,2.57,10.7)).looking_at(Vector3(1.14,5.34,-5.7))
+	world.cam.transform = wide
+	world.cam.fov = 58.0
+	rush = AudioStreamPlayer3D.new()
+	rush.position = IMPACT+Vector3.UP*1.5
+	rush.unit_size = 13.
+	rush.max_distance = 46.
+	rush.volume_db = -48.
+	rush.stream = water_sound()
+	add_child(rush)
+	rush.play()
+	phase = Phase.REVEAL
+	clock = 0.0
+
+func advance(dt: float):
+	clock += dt
+	world.princess.update_breath(dt)
+	match phase:
+		Phase.WHITEOUT:
+			veil.modulate.a = smoothstep(0.,.55,clock)
+			if clock>.63:
+				arrive()
+		Phase.REVEAL:
+			veil.modulate.a = 1.-smoothstep(0.,.86,clock)
+			rush.volume_db = lerpf(-48.,-13.,smoothstep(0.,1.56,clock))
+			lake.set_shader_parameter("freeze",smoothstep(.36,4.1,clock))
+			var t = smoothstep(.58,4.1,clock)
+			world.cam.transform = wide.interpolate_with(follow,t)
+			world.cam.fov = lerpf(58.,rest_fov,t)
+			if t>=1.0:
+				veil.hide()
+				unlock()
+		Phase.RETURN:
+			retrieve()
+
+func unlock():
+	phase = Phase.SHORE
+	locked = false
+	clock = 0.
+	world.hud.queue_redraw()
+
+func near_mouse(dt: float):
+	if recovered:
+		return
+	clock += dt
+	mouse.look_back(.79+.15*sin(1.8*clock))
+	var anchor = mouse.position+Vector3.UP*.62
+	if mouse.position.distance_to(world.princess.position)>1.85 or world.cam.is_position_behind(anchor):
+		marker.hide()
+		return
+	var pixel = world.cam.unproject_position(anchor)
+	var bounds = Rect2(Vector2.ZERO,world.hud.size).grow(-marker.size.x*.46)
+	marker.visible = bounds.has_point(pixel)
+	if marker.visible:
+		marker.position = pixel-marker.size*.5
+		marker.pulse(dt)
+
+func return_key():
+	if locked or recovered or not marker.visible:
+		return
+	lock_controls()
+	phase = Phase.RETURN
+	marker.hide()
+	hero_yaw = world.princess.rotation.y
+	# A tap can interrupt a step. End at the settled follow position instead
+	# of restoring the trailing camera and letting it slide after the shot.
+	pickup_from = world.cam.transform
+	world.update_princess_camera(0.)
+	follow = world.cam.transform
+	world.cam.transform = pickup_from
+	# Look across the gap so that the princess does not mask the key. Pick
+	# the unobstructed side closest to the current orbit, even in portrait.
+	var hero = world.princess
+	hand_bone = hero.skeleton.find_bone("mixamorig_RightHand")
+	var center = hero.position.lerp(mouse.position,.47)+Vector3.UP*.87
+	var across = (mouse.position-hero.position).cross(Vector3.UP).normalized()
+	if across.dot(follow.origin-center)<0.:
+		across = -across
+	for side in [1.,-1.]:
+		var eye = center+across*side*2.78+Vector3.UP*.57
+		var clear = true
+		for tree in trunks:
+			var trunk = Vector2(tree.x,tree.z)
+			var closest = Geometry2D.get_closest_point_to_segment(trunk,Vector2(eye.x,eye.z),Vector2(center.x,center.z))
+			if closest.distance_to(trunk)<.85:
+				clear = false
+				break
+		return_shot = Transform3D(Basis.IDENTITY,eye).looking_at(center)
+		if clear:
+			break
+	hero.play_reach()
+	key.reparent(self,true)
+	origin = key.position
+	mouse.strapped = false
+	mouse.carried_key = null
+	mouse.harness.hide()
+	key_light = OmniLight3D.new()
+	key_light.light_color = Color("ffb340")
+	key_light.omni_range = 1.24
+	key_light.light_energy = 0.
+	add_child(key_light)
+
+func retrieve():
+	var hero = world.princess
+	var delta = mouse.position-hero.position
+	hero.rotation.y = lerp_angle(hero_yaw,atan2(delta.x,delta.z),smoothstep(0.,.65,clock))
+	var approach = pickup_from.interpolate_with(return_shot,smoothstep(0.,.79,clock))
+	world.cam.transform = approach.interpolate_with(follow,smoothstep(2.47,3.42,clock))
+	var t = smoothstep(.45,2.25,clock)
+	var sk: Skeleton3D = hero.skeleton
+	if recovered:
+		if clock>=3.42:
+			unlock()
+		return
+	var hand = sk.get_bone_global_pose(hand_bone)
+	var end = sk.to_global(hand.origin)+hero.basis.z*.06-Vector3.UP*.075
+	key.position = origin.lerp(end,t)+Vector3.UP*.56*sin(t*PI)
+	key.rotation.y = -.48+t*TAU+1.17*sin(t*PI)
+	key_light.position = key.position
+	key_light.light_energy = 1.6*smoothstep(0.,.54,clock)*(1.-smoothstep(2.25,2.92,clock))
+	# The same emblem is collected once. Keep it with the princess for the
+	# next clearing, without leaving a second copy on the harness.
+	key.scale = mouse.sling_scale*maxf(.001,1.-smoothstep(2.28,2.83,clock))
+	if clock>=2.83:
+		key.hide()
+		key.scale = mouse.sling_scale
+		key.reparent(hero,false)
+		key.position = Vector3.ZERO
+		key_light.queue_free()
+		recovered = true
+		hero.finish_reach()
+
+func water_sound() -> AudioStreamWAV:
+	# Blend overlapping tails of the filtered noise to avoid a click at the loop point.
+	var source = RandomNumberGenerator.new()
+	source.seed = 6207
+	var rate = 22050
+	var count = 4*rate
+	var data = PackedByteArray()
+	data.resize(count*2)
+	var overlap = 1102
+	var low = 0.
+	var mid = 0.
+	for i in count+overlap:
+		var t = TAU*i/count
+		var sample = source.randf_range(-1.,1.)
+		low = lerpf(low,sample,.043)
+		mid = lerpf(mid,sample,.25)
+		var roll = .76+.065*sin(t)+.028*sin(3.*t)
+		var value = (1.39*low+.31*mid+.082*sample)*roll
+		var frame = (i%count)*2
+		if i>=count:
+			value = lerpf(value,data.decode_s16(frame)/32767.,smoothstep(0.,float(overlap),float(i-count)))
+		data.encode_s16(frame,int(clampf(value,-1.,1.)*32767.))
+	var clip = AudioStreamWAV.new()
+	clip.format = AudioStreamWAV.FORMAT_16_BITS
+	clip.mix_rate = rate
+	clip.data = data
+	clip.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	clip.loop_end = count
+	return clip

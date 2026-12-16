@@ -19,14 +19,11 @@ var active = false
 var arrived = false
 var wait_time = 0.0
 var glance = 0.0
-var notice: Label
-var notice_time = 0.0
 
-func setup(w,actor,footprints,label):
+func setup(w,actor,footprints):
 	world = w
 	mouse = actor
 	tracks = footprints
-	notice = label
 
 func build_route(start: Vector3):
 	route.clear()
@@ -109,10 +106,6 @@ func player_projection(p: Vector3) -> Vector2:
 	return Vector2(at,sqrt(best))
 
 func advance(dt: float):
-	if notice_time>0.0:
-		notice_time-=dt
-		if notice_time<=0:
-			notice.hide()
 	if not active:
 		return
 	var p: Vector3 = world.princess.position
@@ -160,6 +153,3 @@ func advance(dt: float):
 		if distance<2.5:
 			active = false
 			arrived = true
-			notice.text = "Мышка привела тебя к краю леса"
-			notice.show()
-			notice_time = 3.5

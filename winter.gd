@@ -1,6 +1,7 @@
 extends Node3D
 
 var cam = Camera3D.new()
+var sun = DirectionalLight3D.new()
 var hud = Control.new()
 var fps = Label.new()
 var stick = Vector2.ZERO
@@ -12,6 +13,7 @@ var princess = preload("res://princess.gd").new()
 var princess_ready = false
 var princess_tracks
 var encounter
+var falls = preload("res://waterfall.gd").new()
 var orbit_yaw = -0.43
 var orbit_pitch = -0.20
 var camera_target = Vector3.ZERO
@@ -30,6 +32,8 @@ func width_at(z):
 	return 1.72+0.13*sin(z*0.57)+0.08*sin(z*1.13)
 
 func ground(x,z):
+	if falls.entered:
+		return falls.height_at(x,z)
 	var d = abs(x-path_x(z))/sqrt(1.0+pow(0.56*cos(z*0.14),2))
 	var clearing = smoothstep(4.8,10.0,Vector2(x-2.58,z-5.0).length())
 	var rim = smoothstep(44.0,74.0,max(abs(x),abs(z)))
@@ -235,7 +239,6 @@ func _ready():
 	add_child(cam)
 	cam.position = point(path_x(33),33)+Vector3.UP*1.7
 	cam.rotation = Vector3(0.035,-0.43,0)
-	var sun = DirectionalLight3D.new()
 	add_child(sun)
 	sun.rotation_degrees = Vector3(-16,161,0)
 	sun.light_color = Color("ffdfbb")
@@ -267,6 +270,7 @@ func _ready():
 	grains.generate_mipmaps()
 	shader.set_shader_parameter("powder",ImageTexture.create_from_image(grains))
 	land.material_override = shader
+	var forest_start = get_child_count()
 	add_child(land)
 	var trees = {}
 	make_needles()
@@ -345,6 +349,10 @@ func _ready():
 	for i in 7:
 		var keeper = get_node("Keeper%d" % i)
 		feature_obstacles.append(Vector3(keeper.position.x,KEEPER_CLEARANCE,keeper.position.z))
+	for i in range(forest_start,get_child_count()):
+		if get_child(i) != flakes:
+			falls.forest_nodes.append(get_child(i))
+	add_child(falls)
 	princess.name = "Princess"
 	princess.position = point(path_x(33),33)
 	princess.rotation.y = orbit_yaw + PI
@@ -374,9 +382,10 @@ func _ready():
 		encounter = preload("res://encounter.gd").new()
 		add_child(encounter)
 		encounter.setup(self,hud)
+		falls.setup(self,nearby,trunk,shader)
 
 func draw_pad():
-	if encounter != null and encounter.active:
+	if falls.locked or (encounter != null and encounter.active):
 		return
 	var p = base if left >= 0 else Vector2(165,hud.size.y-145)
 	hud.draw_circle(p,82,Color(0.04,0.1,0.2,0.32))
@@ -385,7 +394,7 @@ func draw_pad():
 
 func _input(e):
 	if encounter != null:
-		if encounter.active:
+		if falls.locked or encounter.active:
 			return
 		if e is InputEventScreenTouch and e.pressed and encounter.captures(e.position):
 			return
@@ -416,18 +425,25 @@ func _input(e):
 				cam.rotation.x = clamp(cam.rotation.x-e.relative.y*0.004,-1.2,1.2)
 
 func _process(dt):
-	powder_fall(dt)
+	if not falls.entered:
+		powder_fall(dt)
 	var move = (stick+Input.get_vector("ui_left","ui_right","ui_up","ui_down")).limit_length()
 	if princess_ready:
 		princess_tracks.advance(dt)
 		if encounter != null and encounter.tracks != null:
 			encounter.tracks.advance(dt)
-		if encounter != null and encounter.active:
+		if falls.locked:
+			falls.advance(dt)
+		elif encounter != null and encounter.active:
 			encounter.advance(dt)
 		else:
 			update_princess(move,dt)
-			if encounter != null:
+			if falls.entered:
+				falls.near_mouse(dt)
+			elif encounter != null:
 				encounter.after_player(dt)
+				if encounter.chase != null and encounter.chase.arrived:
+					falls.begin()
 	else:
 		var p = cam.position+Vector3(move.x,0,move.y).rotated(Vector3.UP,cam.rotation.y)*dt*5
 		p.x = clamp(p.x,-46,46)
@@ -445,7 +461,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   66      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   67      %d FPS" % Engine.get_frames_per_second()
 
 
 func update_princess(move: Vector2,dt: float):
@@ -464,6 +480,8 @@ func update_princess(move: Vector2,dt: float):
 	var safe_position = slide_around_features(Vector2(original.x,original.z),Vector2(p.x,p.z))
 	p.x = safe_position.x
 	p.z = safe_position.y
+	if falls.entered:
+		p = falls.limit_walk(p)
 	p.y = ground(p.x,p.z)
 	princess.position = p
 	var travelled = Vector2(p.x-original.x,p.z-original.z).length()
@@ -538,7 +556,12 @@ func update_princess_camera(dt: float):
 			break
 	cam.position = camera_target+basis.z*distance
 	cam.position.y = maxf(cam.position.y,ground(cam.position.x,cam.position.z)+0.25)
-	cam.look_at(camera_target,Vector3.UP)
+	var aim = camera_target
+	if falls.entered:
+		# Leave room for the cascade above the princess without lifting her feet out of frame.
+		var lift = smoothstep(-.83,-.28,orbit_pitch)*1.34
+		aim.y += lift*distance/CAMERA_DISTANCE
+	cam.look_at(aim,Vector3.UP)
 
 func lanterns():
 	var model_cache = {}
