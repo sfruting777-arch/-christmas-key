@@ -99,7 +99,10 @@ func make_needles():
 	needles.vertex_color_use_as_albedo = true
 
 var tips = []
+var low_branches = []
 func fir(festive=false):
+	if not festive:
+		low_branches.append([])
 	var s = SurfaceTool.new()
 	s.begin(Mesh.PRIMITIVE_TRIANGLES)
 	s.set_material(needles)
@@ -112,6 +115,10 @@ func fir(festive=false):
 		var root = Vector3.UP*(1.22+8.1*f)
 		var drop = rng.randf_range(0.32,0.59)-0.39*f
 		var slope = rng.randf_range(-0.32,0.32)
+		if not festive and j<48:
+			# Sample the same centerline as the branch mesh.
+			for t in [0.55,0.79,0.93]:
+				low_branches.back().append(root+length_b*(v*t-Vector3.UP*(drop*t+0.10*sin(t*PI))))
 		if festive:
 			tips.append(root+length_b*(v*0.98-Vector3.UP*(drop+0.035)))
 		for strip in 4:
@@ -247,7 +254,7 @@ func _ready():
 		batch(nearby[group.y] if near_path else meshes[group.y],trees[group])
 	lanterns()
 	forest_edges(nearby,trunk)
-	wildlife(trunks)
+	wildlife(trunks,trees)
 	var layer = CanvasLayer.new()
 	add_child(layer)
 	layer.add_child(hud)
@@ -306,7 +313,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   13      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   14      %d FPS" % Engine.get_frames_per_second()
 
 func lanterns():
 	var model_cache = {}
@@ -484,7 +491,7 @@ func powder_fall(dt):
 	shower.emitting = true
 	next_fall = rng.randf_range(3.7,7.1)
 
-func wildlife(trunks):
+func wildlife(trunks,trees):
 	var shared = {}
 	for i in range(1,4):
 		var z = [19.5,-10.0,-32.0][i-1]
@@ -499,6 +506,7 @@ func wildlife(trunks):
 		add_child(rabbit)
 		rabbit.build()
 		rabbit.plan_escape(trunks,young_trees)
+		prepare_snow(rabbit,trees)
 	for i in 3:
 		var z = [23.0,-9.0,-33.0][i]
 		var side = -1 if i%2 else 1
@@ -535,3 +543,42 @@ func wildlife(trunks):
 			branch.position = (anchor+end)*0.5+Vector3.UP*0.078*snow
 			branch.quaternion = Quaternion(Vector3.UP,(end-anchor).normalized())
 			add_child(branch)
+
+func prepare_snow(rabbit,trees):
+	var best = INF
+	var source = Vector3.ZERO
+	var crossing = 0.0
+	for group in trees:
+		for tree in trees[group]:
+			if tree.origin.distance_to(rabbit.start)>17.0:
+				continue
+			for sample in low_branches[group.y]:
+				var branch = tree*sample
+				var step = (branch.x-rabbit.start.x)*rabbit.flank/1.12
+				if step<1.0 or step>8.9:
+					continue
+				var i = floori(step)
+				var at = rabbit.route[i].lerp(rabbit.route[i+1],step-i)
+				var height = branch.y-at.y
+				if height<0.72 or height>2.25:
+					continue
+				var score = absf(branch.z-at.z)+0.32*absf(height-1.15)+step*0.11
+				if score<best:
+					best = score
+					source = branch
+					crossing = step
+	if best==INF:
+		return
+	var burst = shower.duplicate()
+	burst.name = rabbit.name+"Snow"
+	burst.emitting = false
+	burst.position = source
+	burst.amount = 96
+	burst.scale_amount_max = 2.35
+	burst.scale_amount_min = 0.48
+	burst.explosiveness = 0.69
+	burst.lifetime = clampf(sqrt(maxf(0.1,source.y-ground(source.x,source.z))/2.1),0.55,1.05)
+	burst.direction = Vector3(0.24*rabbit.flank,-1,0)
+	add_child(burst)
+	rabbit.snow = burst
+	rabbit.crossing = crossing

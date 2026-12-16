@@ -4,6 +4,8 @@ var bird = false
 var flank = 1
 var route = []
 var hop_index = 0
+var snow
+var crossing = INF
 var escaped = false
 var heading = 0.0
 var phase = 0.0
@@ -111,6 +113,10 @@ func _process(dt):
 	rotation.y = yaw
 	var t = clampf((progress-0.19)/0.32,0.0,1.0)
 	var air = minf(t/0.88,1.0)
+	if hop_index+air>=crossing:
+		crossing = INF
+		snow.restart()
+		snow.emitting = true
 	var lift = 4.0*air*(1.0-air)
 	var p = route[hop_index].lerp(route[hop_index+1],air)
 	position = get_parent().point(p.x,p.z)
