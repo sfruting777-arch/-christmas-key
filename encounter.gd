@@ -180,6 +180,8 @@ func advance(dt: float):
 		mouse.position = flight_start.lerp(landing,t)
 		mouse.position.y += .24*sin(PI*t)
 		mouse.rotation.y = lerp_angle(0.0,atan2(landing.x-flight_start.x,landing.z-flight_start.z),smooth_fraction(t))
+		if t>=.28:
+			mouse.sling_key(key,(t-.28)/.72)
 		world.cam.transform = shot.interpolate_with(mouse_shot,smooth_fraction(t))
 		world.cam.fov = lerpf(REACH_FOV,55.0,smooth_fraction(t))
 		if t>=1:
@@ -196,7 +198,7 @@ func advance(dt: float):
 		world.cam.transform = mouse_shot.interpolate_with(escape_shot,smooth_fraction(t))
 		if t>=1:
 			mouse.set_running(false)
-			mouse.rotation.y = atan2(stage.x-waiting.x,stage.z-waiting.z)
+			mouse.rotation.y = atan2(waiting.x-landing.x,waiting.z-landing.z)
 			princess.finish_reach()
 			return_from = world.cam.transform
 			return_fov = world.cam.fov

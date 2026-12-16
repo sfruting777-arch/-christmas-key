@@ -10,6 +10,15 @@ var middle = -1
 var carry_rotations = {}
 var running = false
 var loaded = false
+var harness = Node3D.new()
+var back_mount = Node3D.new()
+var back_bone = -1
+var carried_key: Node3D
+var sling_start = Vector3.ZERO
+var sling_scale = Vector3.ONE
+var strapped = false
+var swing_clock = 0.0
+const KEY_HANG = Vector3(0,-.113,0)
 
 func _ready():
 	add_child(grip)
@@ -48,6 +57,9 @@ func _ready():
 			for i in run.track_get_key_count(track):
 				run.track_set_key_value(track,i,carry_rotations[name])
 	animator.get_animation_library("").add_animation("CarryRun",run)
+	animator.get_animation("Running").loop_mode = Animation.LOOP_LINEAR
+	back_bone = skeleton.find_bone("mixamorig_Spine2")
+	build_harness()
 	loaded = true
 	update_grip()
 	set_process(false)
@@ -78,15 +90,92 @@ func set_running(value: bool):
 	running = value
 	if running:
 		animator.speed_scale = 2.20
-		animator.play("CarryRun")
+		animator.play("Running" if strapped else "CarryRun")
 		animator.advance(0.0)
 	else:
 		animator.stop()
 		skeleton.reset_bone_poses()
-		for name in carry_rotations:
-			skeleton.set_bone_pose_rotation(skeleton.find_bone(name),carry_rotations[name])
+		if not strapped:
+			for name in carry_rotations:
+				skeleton.set_bone_pose_rotation(skeleton.find_bone(name),carry_rotations[name])
 	update_grip()
+	update_harness(0.0)
 	set_process(running)
 
-func _process(_dt: float):
+func _process(dt: float):
 	update_grip()
+	update_harness(dt)
+
+func build_harness():
+	add_child(harness)
+	harness.name = "KeyCord"
+	harness.add_child(back_mount)
+	back_mount.position = Vector3(0,.237,-.096)
+	# A thin warm leather cord, around the shoulders, meeting the key's bow.
+	var points = PackedVector3Array([
+		Vector3(0,.237,-.096), Vector3(-.023,.237,-.076),
+		Vector3(-.044,.235,-.045), Vector3(-.055,.227,-.018),
+		Vector3(-.057,.220,.014), Vector3(-.043,.216,.044),
+		Vector3(-.022,.214,.055), Vector3(0,.213,.058),
+		Vector3(.022,.214,.055), Vector3(.043,.216,.044),
+		Vector3(.057,.220,.014), Vector3(.055,.227,-.018),
+		Vector3(.044,.235,-.045), Vector3(.023,.237,-.076),
+		Vector3(0,.237,-.096)
+	])
+	var surface = SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = Color("aa7942")
+	mat.roughness = .9
+	surface.set_material(mat)
+	for i in range(points.size()-1):
+		var a = points[i]
+		var b = points[i+1]
+		var tube = CylinderMesh.new()
+		tube.top_radius = .0030
+		tube.bottom_radius = .0030
+		tube.height = a.distance_to(b)+.0015
+		tube.radial_segments = 8
+		tube.rings = 1
+		var basis = Basis(Quaternion(Vector3.UP,(b-a).normalized()))
+		surface.append_from(tube,0,Transform3D(basis,(a+b)*.5))
+	var cord = MeshInstance3D.new()
+	cord.mesh = surface.commit()
+	harness.add_child(cord)
+	harness.hide()
+
+func update_harness(dt: float):
+	if not loaded or back_bone<0:
+		return
+	var delta = skeleton.get_bone_global_pose(back_bone)*skeleton.get_bone_global_rest(back_bone).affine_inverse()
+	var t = model.transform*delta*model.transform.affine_inverse()
+	harness.transform = Transform3D(t.basis.orthonormalized(),t.origin)
+	if strapped:
+		swing_clock += dt*16.0
+		back_mount.rotation.z = .065*sin(swing_clock) if running else 0.0
+		back_mount.rotation.x = .045*sin(swing_clock*2.0) if running else 0.0
+
+func sling_key(key: Node3D, fraction: float):
+	if strapped:
+		return
+	if carried_key == null:
+		carried_key = key
+		key.reparent(self,true)
+		sling_start = key.position
+		sling_scale = key.scale
+	var t = clampf(fraction,0.0,1.0)
+	var eased = smoothstep(0.0,1.0,t)
+	# Sweep around the outside of the right shoulder, not through the torso.
+	var destination = to_local(back_mount.to_global(KEY_HANG))
+	var side = Vector3(-.148,.205,-.015)
+	var u = 1.0-eased
+	key.position = u*u*sling_start+2.0*u*eased*side+eased*eased*destination
+	key.rotation = Vector3(0,PI*eased,-.35*sin(PI*eased))
+	if t>=1.0:
+		key.reparent(back_mount,true)
+		key.position = KEY_HANG
+		key.rotation = Vector3(0,PI,0)
+		key.scale = sling_scale
+		strapped = true
+		harness.show()
+
