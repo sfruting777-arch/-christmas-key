@@ -306,7 +306,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   12      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   13      %d FPS" % Engine.get_frames_per_second()
 
 func lanterns():
 	var model_cache = {}
@@ -491,7 +491,6 @@ func wildlife(trunks):
 		var side = -1 if i%2 else 1
 		var rabbit = preload("res://wildlife.gd").new()
 		rabbit.name = "Rabbit%d"%i
-		rabbit.shapes = shared
 		rabbit.phase = 1.43*i
 		rabbit.start = point(path_x(z)+side*1.18,z)
 		rabbit.flank = side
