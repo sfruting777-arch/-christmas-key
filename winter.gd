@@ -179,13 +179,13 @@ func _ready():
 	env.sky.sky_material = sky_mat
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("9ebae6")
-	env.ambient_light_energy = 0.52
+	env.ambient_light_energy = 0.56
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_depth_begin = 9.0
-	env.fog_depth_end = 62.0
+	env.fog_depth_end = 68.0
 	env.fog_depth_curve = 1.0
-	env.fog_density = 0.78
+	env.fog_density = 0.72
 	env.fog_sky_affect = 0.06
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_light_color = Color("a6b9d1")
@@ -197,8 +197,8 @@ func _ready():
 	var sun = DirectionalLight3D.new()
 	add_child(sun)
 	sun.rotation_degrees = Vector3(-16,161,0)
-	sun.light_color = Color("ffd4a1")
-	sun.light_energy = 1.48
+	sun.light_color = Color("ffdfbb")
+	sun.light_energy = 1.40
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 48
 	var s = SurfaceTool.new()
@@ -262,7 +262,7 @@ func _ready():
 	trunk.height = 10.7
 	trunk.bottom_radius = 0.23
 	trunk.top_radius = 0.04
-	trunk.radial_segments = 7
+	trunk.radial_segments = 12
 	trunk.material = details.bark()
 	if SHOW_GRAND_TREE:
 		holiday_tree(trunks)
@@ -335,7 +335,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   41      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   42      %d FPS" % Engine.get_frames_per_second()
 
 func lanterns():
 	var model_cache = {}

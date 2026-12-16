@@ -17,6 +17,14 @@ func bark():
 	grain.frequency = 0.065
 	grain.fractal_octaves = 4
 	var img = grain.get_seamless_image(256,256)
+	var relief=Image.create(256,256,false,Image.FORMAT_RGB8)
+	for x in 256:
+		for y in 256:
+			var dx=img.get_pixel((x+1)%256,y).r-img.get_pixel((x+255)%256,y).r
+			var dy=img.get_pixel(x,(y+1)%256).r-img.get_pixel(x,(y+255)%256).r
+			var n=Vector3(-dx*2.1,-dy*0.65,1.0).normalized()
+			relief.set_pixel(x,y,Color(n.x*0.5+0.5,n.y*0.5+0.5,n.z*0.5+0.5))
+	relief.generate_mipmaps()
 	img.convert(Image.FORMAT_RGB8)
 	for x in 256:
 		for y in 256:
@@ -28,6 +36,9 @@ func bark():
 	mat.albedo_texture = ImageTexture.create_from_image(img)
 	mat.uv1_scale = Vector3(1.0,2.8,1.0)
 	mat.roughness = 0.97
+	mat.normal_enabled = true
+	mat.normal_texture = ImageTexture.create_from_image(relief)
+	mat.normal_scale = 0.55
 	return mat
 
 func strip(tool,a,b,tint):
