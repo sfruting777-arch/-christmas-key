@@ -136,9 +136,9 @@ func begin():
 	# Pull just far enough back to see the princess raise her arm.
 	shot = aim(Vector3(4.12,height+1.61,8.76),Vector3(3.05,height+1.45,6.56))
 	landing = world.point(4.17,6.55)
-	waiting = world.point(4.84,5.88)
+	waiting = world.point(5.65,4.25)
 	mouse_shot = aim(Vector3(5.82,height+1.36,8.65),Vector3(4.06,height+.73,6.57))
-	escape_shot = aim(Vector3(6.28,waiting.y+1.12,7.42),waiting+Vector3.UP*.30)
+	escape_shot = aim(Vector3(7.16,waiting.y+1.12,5.76),waiting+Vector3.UP*.30)
 	phase = 0
 	time = 0.0
 
@@ -208,7 +208,7 @@ func advance(dt: float):
 			notice.text = "Мышка украла ключ!"
 			notice.show()
 	elif phase == 5:
-		var t = clampf(time/1.20,0,1)
+		var t = clampf(time/2.05,0,1)
 		var p = landing.lerp(waiting,t)
 		var original = mouse.position
 		mouse.position = world.point(p.x,p.z)
@@ -221,7 +221,7 @@ func advance(dt: float):
 			princess.finish_reach()
 			# Restore player control facing the direction of the chase, not the tree.
 			turn_from = princess.rotation.y
-			chase_yaw = atan2(waiting.x-stage.x,waiting.z-stage.z)
+			chase_yaw = atan2(4.84-stage.x,5.88-stage.z)
 			world.orbit_yaw = chase_yaw+PI
 			return_from = world.cam.transform
 			return_fov = world.cam.fov

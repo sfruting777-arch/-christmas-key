@@ -2,8 +2,8 @@ extends Node
 
 const END_Z = -42.0
 const SAMPLE = .25
-const LEAD = 2.40
-const MAX_DISTANCE = 4.8
+const LEAD = 4.40
+const MAX_DISTANCE = 6.8
 const MAX_SPEED = 1.60
 var world
 var mouse
@@ -36,13 +36,16 @@ func build_route(start: Vector3):
 	var approach = world.princess.position
 	route.append(approach)
 	distances.append(0.0)
-	var steps = maxi(1,ceili(Vector2(start.x-approach.x,start.z-approach.z).length()/SAMPLE))
-	for i in range(1,steps+1):
-		var p = approach.lerp(start,float(i)/steps)
-		append_point(world.point(p.x,p.z))
+	var bypass = world.point(4.84,5.88)
+	for end in [bypass,start]:
+		var from = route[-1]
+		var steps = maxi(1,ceili(Vector2(end.x-from.x,end.z-from.z).length()/SAMPLE))
+		for i in range(1,steps+1):
+			var p = from.lerp(end,float(i)/steps)
+			append_point(world.point(p.x,p.z))
 	start_segment = route.size()-1
 	var guides = PackedVector3Array([
-		approach,start,world.point(4.98,4.45),world.point(4.25,2.8),
+		bypass,start,world.point(5.12,3.4),world.point(4.25,2.8),
 		world.point(2.25,1.05),world.point(world.path_x(-1.0),-1.0),
 		world.point(world.path_x(-3.0),-3.0)
 	])
