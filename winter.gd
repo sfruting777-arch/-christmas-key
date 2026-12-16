@@ -181,10 +181,14 @@ func snowfall():
 	var m = MultiMesh.new()
 	m.transform_format = MultiMesh.TRANSFORM_3D
 	m.mesh = shape
-	m.instance_count = 900
+	m.instance_count = 1035
+	var extra_snow=RandomNumberGenerator.new()
+	extra_snow.seed=5112
 	for i in m.instance_count:
-		var p = Vector3(rng.randf_range(-10,10),rng.randf_range(-6,6),rng.randf_range(-10,10))
-		snow_transforms.append(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*rng.randf_range(0.32,1.0)),p))
+		# Keep the forest's original random sequence unchanged.
+		var source=rng if i<900 else extra_snow
+		var p = Vector3(source.randf_range(-10,10),source.randf_range(-6,6),source.randf_range(-10,10))
+		snow_transforms.append(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*source.randf_range(0.32,1.0)),p))
 	flakes.multimesh = m
 	flakes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(flakes)
@@ -374,7 +378,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   50      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   51      %d FPS" % Engine.get_frames_per_second()
 
 func lanterns():
 	var model_cache = {}
