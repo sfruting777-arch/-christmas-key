@@ -64,7 +64,10 @@ func _process(dt):
 	var camera = get_viewport().get_camera_3d()
 	if not camera:
 		return
-	var delta_eye = to_local(camera.global_position)
+	var eye = camera.global_position
+	if get_parent().princess_ready:
+		eye = get_parent().princess.global_position + Vector3.UP*1.55
+	var delta_eye = to_local(eye)
 	var dist = delta_eye.length()
 	if bird:
 		sounds.update_owl(dt,dist)

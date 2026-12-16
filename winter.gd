@@ -8,6 +8,13 @@ var base = Vector2.ZERO
 var left = -1
 var right = -1
 var rng = RandomNumberGenerator.new()
+var princess = preload("res://princess.gd").new()
+var princess_ready = false
+var orbit_yaw = -0.43
+var orbit_pitch = -0.20
+var camera_target = Vector3.ZERO
+var player_obstacles: Array[Vector3] = []
+const CAMERA_DISTANCE = 3.8
 
 func path_x(z):
 	return 4.0*sin(z*0.14)
@@ -319,6 +326,23 @@ func _ready():
 		trees[cell].append(pose)
 	wildlife(trunks,trees,details)
 	details.install(self)
+	# Preserve the original start location and view direction.
+	for tr in trunks:
+		var foot = tr.origin-tr.basis.y*3.85
+		# Skip the festive tree transform, whose center is already represented below.
+		player_obstacles.append(Vector3(foot.x,0,foot.z))
+	for sapling in young_trees:
+		player_obstacles.append(Vector3(sapling.x,0,sapling.z))
+	player_obstacles.append(Vector3(2.58,0,5.0))
+	princess.name = "Princess"
+	princess.position = point(path_x(33),33)
+	princess.rotation.y = orbit_yaw + PI
+	add_child(princess)
+	princess_ready = princess.build()
+	if princess_ready:
+		camera_target = princess.position + Vector3.UP*0.92
+		update_princess_camera(0.0)
+		footsteps.stride = 0.58
 	var layer = CanvasLayer.new()
 	add_child(layer)
 	layer.add_child(hud)
@@ -356,18 +380,25 @@ func _input(e):
 			stick = ((e.position-base)/62).limit_length()
 			hud.queue_redraw()
 		elif e.index == right:
-			cam.rotation.y -= e.relative.x*0.004
-			cam.rotation.x = clamp(cam.rotation.x-e.relative.y*0.004,-1.2,1.2)
+			if princess_ready:
+				orbit_yaw -= e.relative.x*0.004
+				orbit_pitch = clampf(orbit_pitch-e.relative.y*0.004,-0.82,0.28)
+			else:
+				cam.rotation.y -= e.relative.x*0.004
+				cam.rotation.x = clamp(cam.rotation.x-e.relative.y*0.004,-1.2,1.2)
 
 func _process(dt):
 	powder_fall(dt)
-	var move = stick+Input.get_vector("ui_left","ui_right","ui_up","ui_down")
-	var p = cam.position+Vector3(move.x,0,move.y).rotated(Vector3.UP,cam.rotation.y)*dt*5
-	p.x = clamp(p.x,-46,46)
-	p.z = clamp(p.z,-46,46)
-	p.y = ground(p.x,p.z)+1.7
-	footsteps.advance(Vector2(p.x-cam.position.x,p.z-cam.position.z).length())
-	cam.position = p
+	var move = (stick+Input.get_vector("ui_left","ui_right","ui_up","ui_down")).limit_length()
+	if princess_ready:
+		update_princess(move,dt)
+	else:
+		var p = cam.position+Vector3(move.x,0,move.y).rotated(Vector3.UP,cam.rotation.y)*dt*5
+		p.x = clamp(p.x,-46,46)
+		p.z = clamp(p.z,-46,46)
+		p.y = ground(p.x,p.z)+1.7
+		footsteps.advance(Vector2(p.x-cam.position.x,p.z-cam.position.z).length())
+		cam.position = p
 	var clock = Time.get_ticks_msec()*0.001
 	var m = flakes.multimesh
 	for i in m.instance_count:
@@ -378,7 +409,57 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   51      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   52      %d FPS" % Engine.get_frames_per_second()
+
+
+func update_princess(move: Vector2,dt: float):
+	var direction = Vector3(move.x,0,move.y).rotated(Vector3.UP,orbit_yaw)
+	var original = princess.position
+	var p = original+direction*princess.WALK_SPEED*dt
+	p.x = clampf(p.x,-46.0,46.0)
+	p.z = clampf(p.z,-46.0,46.0)
+	# Slide around nearby trunks instead of stepping through their centers.
+	for obstacle in player_obstacles:
+		var offset = Vector2(p.x-obstacle.x,p.z-obstacle.z)
+		if offset.length_squared()<0.46*0.46 and offset.length_squared()>0.000001:
+			offset = offset.normalized()*0.46
+			p.x = obstacle.x+offset.x
+			p.z = obstacle.z+offset.y
+	p.y = ground(p.x,p.z)
+	princess.position = p
+	var travelled = Vector2(p.x-original.x,p.z-original.z).length()
+	if direction.length_squared()>0.0025:
+		princess.rotation.y = lerp_angle(princess.rotation.y,atan2(direction.x,direction.z),1.0-exp(-12.0*dt))
+	princess.move_animation(travelled/maxf(dt,0.001))
+	footsteps.advance(travelled)
+	update_princess_camera(dt)
+
+func update_princess_camera(dt: float):
+	var target = princess.position+Vector3.UP*0.92
+	camera_target = camera_target.lerp(target,1.0-exp(-11.0*dt)) if dt>0 else target
+	var basis = Basis(Vector3.UP,orbit_yaw)*Basis(Vector3.RIGHT,orbit_pitch)
+	var offset = basis.z*CAMERA_DISTANCE
+	# Shorten the camera arm when terrain or tree trunks obstruct it.
+	var distance = CAMERA_DISTANCE
+	var nearby_obstacles: Array[Vector3] = []
+	for obstacle in player_obstacles:
+		if Vector2(camera_target.x-obstacle.x,camera_target.z-obstacle.z).length_squared()<25.0:
+			nearby_obstacles.append(obstacle)
+	for i in range(1,17):
+		var t = i/16.0
+		var q = camera_target+offset*t
+		var blocked = q.y<ground(q.x,q.z)+0.24
+		if not blocked:
+			for obstacle in nearby_obstacles:
+				if Vector2(q.x-obstacle.x,q.z-obstacle.z).length_squared()<0.33*0.33:
+					blocked = true
+					break
+		if blocked:
+			distance = maxf(0.95,(t-0.08)*CAMERA_DISTANCE)
+			break
+	cam.position = camera_target+basis.z*distance
+	cam.position.y = maxf(cam.position.y,ground(cam.position.x,cam.position.z)+0.25)
+	cam.look_at(camera_target,Vector3.UP)
 
 func lanterns():
 	var model_cache = {}

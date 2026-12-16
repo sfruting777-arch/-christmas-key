@@ -1,7 +1,7 @@
 extends Node
 
 const RATE = 22050
-const STRIDE = 1.65
+var stride = 1.65
 var player = AudioStreamPlayer.new()
 var clips: Array[AudioStreamWAV] = []
 var travelled = 0.0
@@ -58,10 +58,10 @@ func advance(distance):
 		return
 	if not walking:
 		walking = true
-		travelled = STRIDE*0.68
+		travelled = stride*0.68
 	travelled += distance
-	if travelled>=STRIDE:
-		travelled = fmod(travelled,STRIDE)
+	if travelled>=stride:
+		travelled = fmod(travelled,stride)
 		player.stream = clips[random.randi_range(0,clips.size()-1)]
 		player.pitch_scale = random.randf_range(1.02,1.10)
 		player.volume_db = random.randf_range(-25.0,-23.0)
