@@ -34,6 +34,9 @@ func part(parent, pos, size, tint, taper = -1.0):
 		if tint == "e9ad48":
 			mat.metallic = 0.43
 			mat.roughness = 0.31
+		if tint == "c5d7e4":
+			mat.metallic = 0.72
+			mat.roughness = 0.27
 		if tint == "fff1ae":
 			mat.emission_enabled = true
 			mat.emission = Color("ffb547")
@@ -116,9 +119,43 @@ func _ready():
 	glow.omni_range = 4.2
 	glow.light_color = Color("ffb155")
 	lamp.add_child(glow)
+	sabre()
 	var groups = [self,head,arm,lamp,eyes[0],eyes[1]]
 	for i in groups.size():
 		combine(groups[i],i)
+
+# Small dress sabre secured to the belt, leaving the lantern hand free.
+func sabre():
+	var gold = "e9ad48"
+	var grip = Vector3(-0.315,0.485,0.155)
+	var axis = Vector3(0.31,0.95,0)
+	var guard = grip-axis*0.05
+	rod(self,grip-axis*0.038,grip+axis*0.075,0.019,"2b1d29")
+	for i in 4:
+		var ring = grip+axis*(i*0.023-0.022)
+		rod(self,ring,ring+axis*0.005,0.020,gold)
+	part(self,grip+axis*0.081,Vector3(0.026,0.021,0.024),gold)
+	rod(self,guard+Vector3(-0.066,0,0),guard+Vector3(0.055,0,0),0.012,gold)
+	var last = guard+Vector3(-0.066,0,0)
+	for i in range(1,9):
+		var t = i/8.0
+		var q = guard.lerp(grip+axis*0.077,t)+Vector3(-0.066*sin(PI*t)-0.038*(1-t),0,0.006)
+		rod(self,last,q,0.008,gold)
+		last = q
+	var throat = guard-axis*0.016
+	rod(self,guard,throat,0.019,"c5d7e4")
+	last = throat
+	for i in range(1,14):
+		var t = i/13.0
+		var q = throat+Vector3(-0.105*t-0.105*t*t,-0.305*t,0.017*t)
+		var tint = gold if i<=2 or i>=12 or i==5 else "233247"
+		rod(self,last,q,0.021-0.006*t,tint)
+		last = q
+	part(self,last,Vector3.ONE*0.016,gold)
+	var belt = Vector3(-0.235,0.473,0.17)
+	var hanger = throat+Vector3(-0.034,-0.075,0)
+	rod(self,belt,belt.lerp(hanger,0.5)-Vector3.UP*0.021,0.007,gold)
+	rod(self,belt.lerp(hanger,0.5)-Vector3.UP*0.021,hanger,0.007,gold)
 
 # Keep independently animated parts separate. Share rigid meshes across the patrol.
 func combine(parent,index):
