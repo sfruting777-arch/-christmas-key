@@ -30,17 +30,22 @@ func piece(p,size,tint,round_shape=false):
 
 func _ready():
 	add_child(figure)
-	figure.position.y = -0.72
-	figure.scale = Vector3.ONE*0.45
+	figure.position.y = -0.84
+	figure.scale = Vector3.ONE*0.54
 	var red = "a62031"
 	var gold = "e8b74d"
 	var dark = "211e2c"
 	for side in [-1,1]:
 		piece(Vector3(side*0.074,0.13,0),Vector3(0.10,0.23,0.10),dark)
 		piece(Vector3(side*0.074,0.035,0.034),Vector3(0.12,0.07,0.17),dark)
-		piece(Vector3(side*0.21,0.49,0),Vector3(0.11,0.28,0.12),red).rotation.z=side*0.17
-		piece(Vector3(side*0.23,0.38,0.008),Vector3(0.12,0.055,0.13),gold)
-		piece(Vector3(side*0.23,0.33,0.012),Vector3(0.10,0.10,0.11),"e8b995",true)
+		if side==1:
+			piece(Vector3(0.27,0.575,0.045),Vector3(0.115,0.23,0.125),red).rotation.z=0.77
+			piece(Vector3(0.36,0.512,0.10),Vector3(0.06,0.13,0.135),gold)
+			piece(Vector3(0.424,0.512,0.13),Vector3(0.125,0.124,0.13),"e8b995",true)
+		else:
+			piece(Vector3(side*0.21,0.49,0),Vector3(0.11,0.28,0.12),red).rotation.z=side*0.17
+			piece(Vector3(side*0.23,0.38,0.008),Vector3(0.12,0.055,0.13),gold)
+			piece(Vector3(side*0.23,0.33,0.012),Vector3(0.10,0.10,0.11),"e8b995",true)
 		piece(Vector3(side*0.20,0.65,0),Vector3(0.15,0.06,0.16),gold)
 		piece(Vector3(side*0.158,0.85,-0.025),Vector3(0.09,0.25,0.13),"eee7d9",true)
 	piece(Vector3(0,0.48,0),Vector3(0.31,0.37,0.18),red)
@@ -90,6 +95,50 @@ func _ready():
 		var mesh = MeshInstance3D.new()
 		mesh.mesh = builders[mat].commit()
 		figure.add_child(mesh)
+
+	figure.add_child(make_key())
+
+# Separate pivot at the grip for the future handoff to the mouse.
+func make_key():
+	var key = Node3D.new()
+	key.name = "ChristmasKey"
+	key.position = Vector3(0.424,0.512,0.191)
+	var metal = StandardMaterial3D.new()
+	metal.albedo_color = Color("ffce50")
+	metal.metallic = 0.58
+	metal.roughness = 0.21
+	metal.emission_enabled = true
+	metal.emission = Color("ffad21")
+	metal.emission_energy_multiplier = 0.52
+	var tool = SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_material(metal)
+	for ring in [Vector3(0,0.127,0.102),Vector3(-0.085,0.21,0.053),Vector3(0.085,0.21,0.053),Vector3(0,0.25,0.057)]:
+		var torus = TorusMesh.new()
+		torus.inner_radius = ring.z-0.017
+		torus.outer_radius = ring.z+0.017
+		torus.rings = 28
+		torus.ring_segments = 8
+		tool.append_from(torus,0,Transform3D(Basis(Vector3.RIGHT,PI/2),Vector3(ring.x,ring.y,0)))
+	var shaft = CylinderMesh.new()
+	shaft.top_radius = 0.024
+	shaft.bottom_radius = 0.024
+	shaft.height = 0.47
+	shaft.radial_segments = 16
+	tool.append_from(shaft,0,Transform3D(Basis.IDENTITY,Vector3(0,-0.20,0)))
+	for y in [0.025,-0.078,-0.30]:
+		var collar = SphereMesh.new()
+		collar.radial_segments = 14
+		collar.rings = 6
+		tool.append_from(collar,0,Transform3D(Basis.IDENTITY.scaled(Vector3(0.087,0.016,0.087)),Vector3(0,y,0)))
+	for y in [-0.35,-0.41]:
+		var tooth = BoxMesh.new()
+		tooth.size = Vector3(0.12 if y< -0.4 else 0.085,0.036,0.045)
+		tool.append_from(tooth,0,Transform3D(Basis.IDENTITY,Vector3(tooth.size.x/2,y,0)))
+	var model = MeshInstance3D.new()
+	model.mesh = tool.commit()
+	key.add_child(model)
+	return key
 
 func _process(_dt):
 	var clock = Time.get_ticks_msec()*0.001

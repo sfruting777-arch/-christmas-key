@@ -335,7 +335,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   28      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   29      %d FPS" % Engine.get_frames_per_second()
 
 func lanterns():
 	var model_cache = {}
@@ -364,24 +364,55 @@ func holiday_tree(trunks,size=1.0):
 		crowns.append(Transform3D(b,base_pos))
 	trunks.append(Transform3D(crowns[0].basis,base_pos+Vector3.UP*3.85*stretch.y))
 	tips.clear()
-	batch(fir(true),crowns)
+	var branches = fir(true)
+	var hook = base_pos + Vector3(0.23,2.60,1.12)
+	if size<0.5:
+		# Stagger the inner boughs without duplicating the lights or consuming forest RNG.
+		var layers = crowns.duplicate()
+		for angle in [0.94,3.24,5.31]:
+			var inner = Basis(Vector3.UP,angle).scaled(stretch*Vector3(0.94,0.97,0.94))
+			layers.append(Transform3D(inner,base_pos+Vector3.UP*0.085))
+		batch(branches,layers)
+		# One long, snow-covered bough supports the ornament above the front skirt.
+		var sprig = SurfaceTool.new()
+		sprig.begin(Mesh.PRIMITIVE_TRIANGLES)
+		sprig.set_material(needles)
+		var start = base_pos+Vector3.UP*2.88
+		var lateral = Vector3(hook.z-start.z,0,start.x-hook.x).normalized()
+		for i in 8:
+			for uv in [Vector2(0,0),Vector2(0,1),Vector2(1,1),Vector2(0,0),Vector2(1,1),Vector2(1,0)]:
+				var t = (i+uv.y)/8.0
+				var edge = uv.x-0.5
+				sprig.set_uv(Vector2(uv.x,t*0.94))
+				sprig.set_normal(Vector3.UP)
+				sprig.set_color(Color.WHITE)
+				sprig.add_vertex(start.lerp(hook,t)+lateral*edge*(0.82-0.48*t)-Vector3.UP*0.09*sin(PI*t))
+		batch(sprig.commit(),[Transform3D.IDENTITY])
+	else:
+		batch(branches,crowns)
 	var bulbs = []
 	var red = []
 	var gold = []
 	for pose in crowns:
 		for j in tips.size():
 			var p = pose*tips[j]
+			var offset = p-base_pos
+			if size<0.5 and (offset.y<0.11 or (offset.z>0.35 and absf(offset.x-0.27)<0.34 and offset.y>1.58 and offset.y<2.61)):
+				continue
 			if j%5==1:
 				var group = red if j%2 else gold
-				group.append(Transform3D(Basis.IDENTITY,p-Vector3.UP*0.12*maxf(size,0.4)))
+				var radius_factor = 1.0
+				if size<0.5:
+					radius_factor = (0.93+0.16*sin(j*7.1)) * lerpf(1.12,0.72,clampf(offset.y/4.0,0,1))
+				group.append(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*radius_factor),p-Vector3.UP*0.12*maxf(size,0.4)))
 			else:
 				bulbs.append(Transform3D(Basis.IDENTITY,p))
 	for k in 3:
 		var orb = SphereMesh.new()
 		orb.radius = (0.058 if k==0 else 0.145)*maxf(size,0.4)
 		orb.height = orb.radius*2
-		orb.radial_segments = 10
-		orb.rings = 5
+		orb.radial_segments = 16 if k else 10
+		orb.rings = 9 if k else 5
 		var mat = StandardMaterial3D.new()
 		mat.albedo_color = Color(["ffdf91","b7192b","f9ae39"][k])
 		mat.metallic = 0.42 if k else 0.0
@@ -406,6 +437,8 @@ func holiday_tree(trunks,size=1.0):
 	halo.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	halo.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	halo.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	if size<0.5:
+		glow.size *= 0.77
 	glow.material = halo
 	batch(glow,bulbs)
 	var star = SurfaceTool.new()
@@ -427,19 +460,15 @@ func holiday_tree(trunks,size=1.0):
 		light.light_color = Color("ffaf53")
 		light.light_energy = 4.2*maxf(size,0.4)
 		light.omni_range = 6.5*maxf(size,0.4)
+		if size<0.5:
+			light.position.y = base_pos.y + [2.18,1.1,1.65,0.84][j]
+			light.light_energy = 0.86
+			if j==0:
+				light.position.z = base_pos.z+1.90
+				light.light_color = Color("ffe2af")
 		add_child(light)
 
 	if size<0.5:
-		var best = INF
-		var hook = Vector3.ZERO
-		for pose in crowns:
-			for tip in tips:
-				var q = pose*tip
-				var local = q-base_pos
-				var score = absf(local.y-1.65)+absf(local.z-1.06)+absf(local.x-0.42)*0.6
-				if score<best:
-					best = score
-					hook = q
 		var toy = preload("res://nutcracker.gd").new()
 		toy.name = "NutcrackerOrnament"
 		toy.position = hook
