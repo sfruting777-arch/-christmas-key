@@ -2,6 +2,9 @@ extends Node3D
 
 var model_cache = {}
 var arm = Node3D.new()
+var guide = Node3D.new()
+var sword = Node3D.new()
+var pointing = 0.0
 var salute = 2.0
 var waiting = true
 var head = Node3D.new()
@@ -70,6 +73,10 @@ func _ready():
 	part(head,Vector3.ZERO,Vector3(0.292,0.265,0.258),fur)
 	arm.position = Vector3(0.19,0.70,0)
 	add_child(arm)
+	guide.position = Vector3(-0.19,0.70,0)
+	add_child(guide)
+	guide.add_child(sword)
+	sword.position = -guide.position
 	for side in [-1,1]:
 		part(self,Vector3(side*0.114,0.26,0),Vector3(0.084,0.115,0.09),boot,1.0)
 		part(self,Vector3(side*0.114,0.139,0.046),Vector3(0.102,0.081,0.162),boot)
@@ -77,8 +84,8 @@ func _ready():
 			part(self,Vector3(side*0.068,0.55+0.082*j,0.185-0.012*j),Vector3.ONE*0.019,gold)
 		var shoulder = Vector3(side*0.19,0.70,0)
 		var hand = Vector3(0.405,0.80,0.22) if side==1 else Vector3(-0.285,0.445,0.07)
-		var parent = arm if side==1 else self
-		var origin = arm.position if side==1 else Vector3.ZERO
+		var parent = arm if side==1 else guide
+		var origin = arm.position if side==1 else guide.position
 		rod(parent,shoulder-origin,hand-origin,0.076,coat)
 		rod(parent,shoulder.lerp(hand,0.72)-origin,shoulder.lerp(hand,0.88)-origin,0.082,gold)
 		part(self,shoulder,Vector3(0.107,0.048,0.10),gold)
@@ -120,42 +127,56 @@ func _ready():
 	glow.light_color = Color("ffb155")
 	lamp.add_child(glow)
 	sabre()
-	var groups = [self,head,arm,lamp,eyes[0],eyes[1]]
+	var groups = [self,head,arm,lamp,eyes[0],eyes[1],guide,sword]
 	for i in groups.size():
 		combine(groups[i],i)
 
-# Small dress sabre secured to the belt, leaving the lantern hand free.
+# Rounded decorative blade moves with the guiding paw.
 func sabre():
 	var gold = "e9ad48"
-	var grip = Vector3(-0.315,0.485,0.155)
-	var axis = Vector3(0.31,0.95,0)
-	var guard = grip-axis*0.05
-	rod(self,grip-axis*0.038,grip+axis*0.075,0.019,"2b1d29")
+	var grip = Vector3(-0.285,0.445,0.07)
+	var axis = Vector3(0.31,0.95,0).normalized()
+	var guard = grip-axis*0.048
+	rod(sword,grip-axis*0.038,grip+axis*0.075,0.019,"2b1d29")
 	for i in 4:
 		var ring = grip+axis*(i*0.023-0.022)
-		rod(self,ring,ring+axis*0.005,0.020,gold)
-	part(self,grip+axis*0.081,Vector3(0.026,0.021,0.024),gold)
-	rod(self,guard+Vector3(-0.066,0,0),guard+Vector3(0.055,0,0),0.012,gold)
+		rod(sword,ring,ring+axis*0.005,0.020,gold)
+	part(sword,grip+axis*0.081,Vector3(0.026,0.021,0.024),gold)
+	rod(sword,guard+Vector3(-0.066,0,0),guard+Vector3(0.055,0,0),0.012,gold)
 	var last = guard+Vector3(-0.066,0,0)
 	for i in range(1,9):
 		var t = i/8.0
-		var q = guard.lerp(grip+axis*0.077,t)+Vector3(-0.066*sin(PI*t)-0.038*(1-t),0,0.006)
-		rod(self,last,q,0.008,gold)
+		var q = guard.lerp(grip+axis*0.077,t)+Vector3(-0.066*cos(PI*t*0.5),0,0.006)
+		rod(sword,last,q,0.008,gold)
 		last = q
-	var throat = guard-axis*0.016
-	rod(self,guard,throat,0.019,"c5d7e4")
-	last = throat
-	for i in range(1,14):
-		var t = i/13.0
-		var q = throat+Vector3(-0.105*t-0.105*t*t,-0.305*t,0.017*t)
-		var tint = gold if i<=2 or i>=12 or i==5 else "233247"
-		rod(self,last,q,0.021-0.006*t,tint)
-		last = q
-	part(self,last,Vector3.ONE*0.016,gold)
-	var belt = Vector3(-0.235,0.473,0.17)
-	var hanger = throat+Vector3(-0.034,-0.075,0)
-	rod(self,belt,belt.lerp(hanger,0.5)-Vector3.UP*0.021,0.007,gold)
-	rod(self,belt.lerp(hanger,0.5)-Vector3.UP*0.021,hanger,0.007,gold)
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var prev = []
+	for i in 17:
+		var t = i/16.0
+		var center = guard-axis*(0.02+0.37*t)+Vector3(-0.082*t*t,0,0)
+		var radius = 0.023*sqrt(1.0-t)+0.0015
+		var across = Vector3(axis.y,-axis.x,0)*radius
+		var ring = [center+across,center+Vector3(0,0,0.006),center-across,center-Vector3(0,0,0.006)]
+		if i>0:
+			for j in 4:
+				var k = (j+1)%4
+				for v in [prev[j],ring[j],prev[k],prev[k],ring[j],ring[k]]:
+					st.add_vertex(v)
+		prev = ring
+	st.generate_normals()
+	var mesh = MeshInstance3D.new()
+	mesh.mesh = st.commit()
+	mesh.material_override = mats["c5d7e4"] if mats.has("c5d7e4") else silver()
+	sword.add_child(mesh)
+
+func silver():
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = Color("c5d7e4")
+	mat.metallic = 0.65
+	mat.roughness = 0.3
+	mats["c5d7e4"] = mat
+	return mat
 
 # Keep independently animated parts separate. Share rigid meshes across the patrol.
 func combine(parent,index):
@@ -201,6 +222,12 @@ func _process(delta):
 			waiting = false
 			salute = 0.0
 		salute = minf(2.0,salute+delta)
+		pointing = lerpf(pointing,1.0-smoothstep(4.0,7.0,distance),1.0-exp(-2.6*delta))
+		var z_next = move_toward(position.z,5.0,5.0)
+		var target = get_parent().point(get_parent().path_x(z_next),z_next)+Vector3.UP*0.85
+		var aim = (to_local(target)-guide.position).normalized()
+		var turn = Quaternion(Vector3(-0.31,-0.95,0).normalized(),aim)
+		guide.quaternion = Quaternion.IDENTITY.slerp(turn,pointing)
 		var weight = 1.0-smoothstep(4.5,8.0,p.length())
 		head.rotation.y = lerp_angle(head.rotation.y,clampf(atan2(p.x,p.z),-0.98,0.98)*weight,1.0-exp(-5.0*delta))
 		head.rotation.x = -0.24*weight+0.04*sin(time*2)
