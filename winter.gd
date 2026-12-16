@@ -266,6 +266,8 @@ func _ready():
 	trunk.material = details.bark()
 	if SHOW_GRAND_TREE:
 		holiday_tree(trunks)
+	else:
+		holiday_tree(trunks,0.23)
 	batch(trunk,trunks)
 	for group in trees:
 		var near_path = group.x in [-1,0]
@@ -333,7 +335,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   27      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   28      %d FPS" % Engine.get_frames_per_second()
 
 func lanterns():
 	var model_cache = {}
@@ -352,14 +354,16 @@ func lanterns():
 # Stored for the final clearing. Enable when that scene is staged.
 const SHOW_GRAND_TREE = false
 
-func holiday_tree(trunks):
+func holiday_tree(trunks,size=1.0):
+	var first_part = get_child_count()
 	var base_pos = point(2.58,5.0)
-	var stretch = Vector3(2.4,1.85,2.4)
+	var stretch = Vector3(2.4,1.85,2.4)*size
 	var crowns = []
 	for angle in [0.0,2.18,4.16]:
 		var b = Basis(Vector3.UP,angle).scaled(stretch)
 		crowns.append(Transform3D(b,base_pos))
 	trunks.append(Transform3D(crowns[0].basis,base_pos+Vector3.UP*3.85*stretch.y))
+	tips.clear()
 	batch(fir(true),crowns)
 	var bulbs = []
 	var red = []
@@ -369,12 +373,12 @@ func holiday_tree(trunks):
 			var p = pose*tips[j]
 			if j%5==1:
 				var group = red if j%2 else gold
-				group.append(Transform3D(Basis.IDENTITY,p-Vector3.UP*0.12))
+				group.append(Transform3D(Basis.IDENTITY,p-Vector3.UP*0.12*maxf(size,0.4)))
 			else:
 				bulbs.append(Transform3D(Basis.IDENTITY,p))
 	for k in 3:
 		var orb = SphereMesh.new()
-		orb.radius = 0.058 if k==0 else 0.145
+		orb.radius = (0.058 if k==0 else 0.145)*maxf(size,0.4)
 		orb.height = orb.radius*2
 		orb.radial_segments = 10
 		orb.rings = 5
@@ -388,7 +392,7 @@ func holiday_tree(trunks):
 		orb.material = mat
 		batch(orb,[bulbs,red,gold][k])
 	var glow = QuadMesh.new()
-	glow.size = Vector2.ONE*0.82
+	glow.size = Vector2.ONE*0.82*maxf(size,0.4)
 	var tex = GradientTexture2D.new()
 	tex.fill = GradientTexture2D.FILL_RADIAL
 	tex.fill_from = Vector2(0.5,0.5)
@@ -416,14 +420,35 @@ func holiday_tree(trunks):
 	shine.emission_enabled = true
 	shine.emission = Color("ffb637")
 	shine.emission_energy_multiplier = 1.6
-	batch(top,[Transform3D(Basis.IDENTITY,base_pos+Vector3.UP*17.57)])
+	batch(top,[Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*size),base_pos+Vector3.UP*17.57*size)])
 	for j in 4:
 		var light = OmniLight3D.new()
-		light.position = base_pos+Vector3(0,2.5,3.6).rotated(Vector3.UP,j*PI/2)
+		light.position = base_pos+(Vector3(0,2.5,3.6)*size).rotated(Vector3.UP,j*PI/2)
 		light.light_color = Color("ffaf53")
-		light.light_energy = 4.2
-		light.omni_range = 6.5
+		light.light_energy = 4.2*maxf(size,0.4)
+		light.omni_range = 6.5*maxf(size,0.4)
 		add_child(light)
+
+	if size<0.5:
+		var best = INF
+		var hook = Vector3.ZERO
+		for pose in crowns:
+			for tip in tips:
+				var q = pose*tip
+				var local = q-base_pos
+				var score = absf(local.y-1.65)+absf(local.z-1.06)+absf(local.x-0.42)*0.6
+				if score<best:
+					best = score
+					hook = q
+		var toy = preload("res://nutcracker.gd").new()
+		toy.name = "NutcrackerOrnament"
+		toy.position = hook
+		add_child(toy)
+
+	for i in range(first_part,get_child_count()):
+		var child = get_child(i)
+		if child.name != "NutcrackerOrnament":
+			child.name = "FestiveTreePart%d" % (i-first_part)
 
 var young_trees = []
 var release_points = []
