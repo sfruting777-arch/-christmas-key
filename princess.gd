@@ -1,10 +1,14 @@
 extends Node3D
 
 const HEIGHT = 1.64
-const WALK_SPEED = 0.82 * 1.20
-const WALK_CADENCE = 0.94 * 1.20
+const WALK_SPEED = 0.82 * 1.20 * 1.15
+const WALK_CADENCE = 0.94 * 1.20 * 1.15
 signal foot_contact(center: Vector3, forward: Vector3)
 var skeleton: Skeleton3D
+var breath
+var head_bone = -1
+var mouth_offset = Vector3.ZERO
+var breath_axis = Vector3.BACK
 var foot_bones: Array[int] = []
 var toe_bones: Array[int] = []
 var previous_phase = 0.0
@@ -43,6 +47,16 @@ func build() -> bool:
 		for side in ["Left", "Right"]:
 			foot_bones.append(skeleton.find_bone("mixamorig_%sFoot" % side))
 			toe_bones.append(skeleton.find_bone("mixamorig_%sToeBase" % side))
+		head_bone = skeleton.find_bone("mixamorig_Head")
+		if head_bone >= 0:
+			# Mouth position measured on the rest mesh just ahead of the lips.
+			var head_rest = skeleton.get_bone_global_rest(head_bone)
+			mouth_offset = head_rest.affine_inverse()*Vector3(0.0,1.679,0.205)
+			breath_axis = head_rest.basis.inverse()*Vector3.BACK
+			breath = preload("res://princess_breath.gd").new()
+			breath.name = "ColdBreath"
+			add_child(breath)
+			breath.prepare()
 	reduce_arm_swing()
 	reduce_side_sway()
 	for mesh in model.find_children("*", "MeshInstance3D", true, false):
@@ -60,9 +74,18 @@ func move_animation(speed: float):
 		walking = is_walking
 		animation_player.play("Walking" if walking else "Idle", 0.18)
 		previous_phase = 0.0
-	animation_player.speed_scale = clampf(speed / WALK_SPEED * WALK_CADENCE, 0.2, 1.32) if walking else 1.0
+	animation_player.speed_scale = clampf(speed / WALK_SPEED * WALK_CADENCE, 0.2, 1.52) if walking else 1.0
 	if walking:
 		check_foot_contacts()
+
+func update_breath(dt: float):
+	if breath == null or not loaded:
+		return
+	var pose = skeleton.get_bone_global_pose(head_bone)
+	var mouth = skeleton.to_global(pose*mouth_offset)
+	var axis = skeleton.global_transform.basis*pose.basis*breath_axis
+	axis = Vector3(axis.x,0.0,axis.z).normalized()
+	breath.advance(dt,not walking,mouth,axis)
 
 func reduce_arm_swing():
 	# Reduce angular offsets relative to the standing pose by exactly 15%.

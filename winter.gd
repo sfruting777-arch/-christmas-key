@@ -417,7 +417,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   55      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   56      %d FPS" % Engine.get_frames_per_second()
 
 
 func update_princess(move: Vector2,dt: float):
@@ -439,6 +439,7 @@ func update_princess(move: Vector2,dt: float):
 	if direction.length_squared()>0.0025:
 		princess.rotation.y = lerp_angle(princess.rotation.y,atan2(direction.x,direction.z),1.0-exp(-12.0*dt))
 	princess.move_animation(travelled/maxf(dt,0.001))
+	princess.update_breath(dt)
 	footsteps.advance(travelled)
 	update_princess_camera(dt)
 
