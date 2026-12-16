@@ -44,6 +44,7 @@ func build() -> bool:
 			foot_bones.append(skeleton.find_bone("mixamorig_%sFoot" % side))
 			toe_bones.append(skeleton.find_bone("mixamorig_%sToeBase" % side))
 	reduce_arm_swing()
+	reduce_side_sway()
 	for mesh in model.find_children("*", "MeshInstance3D", true, false):
 		mesh.extra_cull_margin = 0.65
 	animation_player.play("Idle")
@@ -81,6 +82,53 @@ func reduce_arm_swing():
 		for key in walk.track_get_key_count(track):
 			var q: Quaternion = walk.track_get_key_value(track,key)
 			walk.track_set_key_value(track,key,neutral.slerp(q,0.85).normalized())
+
+func reduce_side_sway():
+	# Preserve the stride, pelvis height, and forward/back motion.
+	# Reduce only lateral hip travel and torso roll about the forward axis.
+	if skeleton == null:
+		return
+	var walk = animation_player.get_animation("Walking")
+	var idle = animation_player.get_animation("Idle")
+	var torso = ["mixamorig_Hips","mixamorig_Spine","mixamorig_Spine1","mixamorig_Spine2","mixamorig_Neck","mixamorig_Head"]
+	for track in walk.get_track_count():
+		var path = walk.track_get_path(track)
+		if path.get_subname_count()==0:
+			continue
+		var bone = str(path.get_subname(0))
+		var type = walk.track_get_type(track)
+		if bone not in torso:
+			continue
+		var idle_track = idle.find_track(path,type)
+		if idle_track<0:
+			continue
+		if type==Animation.TYPE_POSITION_3D and bone=="mixamorig_Hips":
+			var neutral: Vector3 = idle.track_get_key_value(idle_track,0)
+			for key in walk.track_get_key_count(track):
+				var pos: Vector3 = walk.track_get_key_value(track,key)
+				pos.x = lerpf(neutral.x,pos.x,0.8)
+				walk.track_set_key_value(track,key,pos)
+		elif type==Animation.TYPE_ROTATION_3D:
+			var index = skeleton.find_bone(bone)
+			if index<0:
+				continue
+			var parent = skeleton.get_bone_parent(index)
+			var axis = Vector3.BACK
+			if parent>=0:
+				axis = (skeleton.get_bone_global_rest(parent).basis.inverse()*axis).normalized()
+			var neutral: Quaternion = idle.track_get_key_value(idle_track,0)
+			for key in walk.track_get_key_count(track):
+				var q: Quaternion = walk.track_get_key_value(track,key)
+				var delta = (q*neutral.inverse()).normalized()
+				# Swing/twist decomposition isolates lateral roll from pitch and yaw.
+				var projection = axis*Vector3(delta.x,delta.y,delta.z).dot(axis)
+				var twist = Quaternion(projection.x,projection.y,projection.z,delta.w)
+				if twist.length_squared()<0.000001:
+					continue
+				twist = twist.normalized()
+				var swing = delta*twist.inverse()
+				var reduced = Quaternion.IDENTITY.slerp(twist,0.8)
+				walk.track_set_key_value(track,key,(swing*reduced*neutral).normalized())
 
 func check_foot_contacts():
 	if skeleton == null or foot_bones.size() != 2:
