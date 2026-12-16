@@ -115,23 +115,24 @@ func make_key():
 	var tool = SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	tool.set_material(metal)
-	# Taller open curve follows the approved emblem without added crossbars.
+	# Personal emblem above a short key bit, following the annotated silhouette.
 	var curve = Curve3D.new()
 	curve.bake_interval=0.002
 	curve.add_point(Vector3(-0.145,0.385,0),Vector3.ZERO,Vector3(-0.115,0.145,0))
 	curve.add_point(Vector3(0.015,0.705,0),Vector3(-0.18,0,0),Vector3(0.18,0,0))
 	curve.add_point(Vector3(0.185,0.405,0),Vector3(0.125,0.145,0),Vector3(-0.06,-0.09,0))
 	curve.add_point(Vector3(0,0.105,0),Vector3(0,0.125,0))
-	curve.add_point(Vector3(0,-0.078,0))
+	curve.add_point(Vector3(0,-0.25,0))
 	var points = []
 	for i in 65:
 		points.append(curve.sample_baked(curve.get_baked_length()*i/64.0,true))
 	key_tube(tool,points,0.038)
-	key_tube(tool,[Vector3(-0.1,0.025,0),Vector3(0,-0.078,0),Vector3(0.1,0.025,0)],0.033)
-	key_tube(tool,[Vector3(0,-0.078,0),Vector3(0,-0.57,0)],0.026)
-	for y in [-0.44,-0.51]:
+	key_tube(tool,[Vector3(-0.16,0.105,0),Vector3(0.16,0.105,0)],0.032)
+	key_tube(tool,[Vector3(-0.14,-0.09,0),Vector3(0,-0.25,0),Vector3(0.14,-0.09,0)],0.034)
+	key_tube(tool,[Vector3(0,-0.25,0),Vector3(0,-0.39,0)],0.026)
+	for y in [-0.325,-0.375]:
 		var tooth = BoxMesh.new()
-		tooth.size = Vector3(0.085 if y< -0.5 else 0.062,0.034,0.044)
+		tooth.size = Vector3(0.069 if y< -0.35 else 0.052,0.027,0.044)
 		tool.append_from(tooth,0,Transform3D(Basis.IDENTITY,Vector3(tooth.size.x/2,y,0)))
 	var model = MeshInstance3D.new()
 	model.mesh = tool.commit()
