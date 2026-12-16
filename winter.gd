@@ -240,13 +240,13 @@ func _ready():
 				trees[cell] = []
 			trees[cell].append(Transform3D(basis_tree,point(x,z)))
 			trunks.append(Transform3D(basis_tree,point(x,z)+Vector3.UP*3.85*scale_factor))
+	var details = preload("res://woodland.gd").new()
 	var trunk = CylinderMesh.new()
 	trunk.height = 10.7
 	trunk.bottom_radius = 0.23
 	trunk.top_radius = 0.04
 	trunk.radial_segments = 7
-	trunk.material = StandardMaterial3D.new()
-	trunk.material.albedo_color = Color("392932")
+	trunk.material = details.bark()
 	holiday_tree(trunks)
 	batch(trunk,trunks)
 	for group in trees:
@@ -254,7 +254,8 @@ func _ready():
 		batch(nearby[group.y] if near_path else meshes[group.y],trees[group])
 	lanterns()
 	forest_edges(nearby,trunk)
-	wildlife(trunks,trees)
+	wildlife(trunks,trees,details)
+	details.install(self,trees,shader)
 	var layer = CanvasLayer.new()
 	add_child(layer)
 	layer.add_child(hud)
@@ -313,7 +314,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   15      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   16      %d FPS" % Engine.get_frames_per_second()
 
 func lanterns():
 	var model_cache = {}
@@ -491,7 +492,7 @@ func powder_fall(dt):
 	shower.emitting = true
 	next_fall = rng.randf_range(3.7,7.1)
 
-func wildlife(trunks,trees):
+func wildlife(trunks,trees,details):
 	for i in range(1,4):
 		var z = [19.5,-10.0,-32.0][i-1]
 		var side = -1 if i%2 else 1
@@ -523,24 +524,11 @@ func wildlife(trunks,trees):
 		owl.name = "Owl%d"%i
 		owl.bird = true
 		owl.phase = 1.73*i
-		owl.position = perch+Vector3.UP*0.14
+		owl.position = perch+Vector3.UP*0.156
 		owl.rotation.y = -side*1.02
 		add_child(owl)
 		owl.build()
-		var end = anchor.lerp(perch,1.13)
-		for snow in 2:
-			var branch = MeshInstance3D.new()
-			var wood = CylinderMesh.new()
-			wood.bottom_radius = 0.115 if snow else 0.144
-			wood.top_radius = 0.058 if snow else 0.07
-			wood.height = anchor.distance_to(end)
-			wood.radial_segments = 10
-			wood.material = StandardMaterial3D.new()
-			wood.material.albedo_color = Color("edf6ff") if snow else Color("49342b")
-			branch.mesh = wood
-			branch.position = (anchor+end)*0.5+Vector3.UP*0.078*snow
-			branch.quaternion = Quaternion(Vector3.UP,(end-anchor).normalized())
-			add_child(branch)
+		details.perch(anchor,perch)
 
 func prepare_snow(rabbit,trees):
 	var best = INF

@@ -69,7 +69,7 @@ func _ready():
 	add_child(arm)
 	for side in [-1,1]:
 		part(self,Vector3(side*0.114,0.26,0),Vector3(0.084,0.115,0.09),boot,1.0)
-		part(self,Vector3(side*0.114,0.156,0.046),Vector3(0.102,0.081,0.162),boot)
+		part(self,Vector3(side*0.114,0.139,0.046),Vector3(0.102,0.081,0.162),boot)
 		for j in 3:
 			part(self,Vector3(side*0.068,0.55+0.082*j,0.185-0.012*j),Vector3.ONE*0.019,gold)
 		var shoulder = Vector3(side*0.19,0.70,0)
