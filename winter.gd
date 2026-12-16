@@ -306,7 +306,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   11      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   12      %d FPS" % Engine.get_frames_per_second()
 
 func lanterns():
 	var model_cache = {}
@@ -486,20 +486,20 @@ func powder_fall(dt):
 
 func wildlife(trunks):
 	var shared = {}
-	for i in 4:
-		var z = [27.0,19.5,-10.0,-32.0][i]
+	for i in range(1,4):
+		var z = [19.5,-10.0,-32.0][i-1]
 		var side = -1 if i%2 else 1
 		var rabbit = preload("res://wildlife.gd").new()
 		rabbit.name = "Rabbit%d"%i
 		rabbit.shapes = shared
-		rabbit.companion = i == 0
 		rabbit.phase = 1.43*i
 		rabbit.start = point(path_x(z)+side*1.18,z)
-		rabbit.target = point(path_x(z-1.6)-side*1.45,z-1.6)
+		rabbit.flank = side
 		rabbit.position = rabbit.start
 		rabbit.rotation.y = -side*0.46
 		add_child(rabbit)
 		rabbit.build()
+		rabbit.plan_escape(trunks,young_trees)
 	for i in 3:
 		var z = [23.0,-9.0,-33.0][i]
 		var side = -1 if i%2 else 1

@@ -1,12 +1,11 @@
 extends Node3D
 
 var bird = false
-var companion = false
-var joined = false
-var last_player = Vector3.ZERO
-var destination = Vector3.ZERO
-var flight = 0.3
-var delay = 0.0
+var flank = 1
+var route = []
+var hop_index = 0
+var escaped = false
+var heading = 0.0
 var phase = 0.0
 var pivot = Node3D.new()
 var face = Node3D.new()
@@ -15,9 +14,7 @@ var ears = []
 var feet = []
 var nose
 var start = Vector3.ZERO
-var target = Vector3.ZERO
 var progress = -1.0
-var rest = 0.0
 var shapes = {}
 
 func oval(parent,p,r,color,tilt=0.0):
@@ -60,41 +57,15 @@ func build():
 			oval(face,Vector3(side*0.112,0.0,0.172),Vector3(0.151,0.17,0.091),white)
 		oval(face,Vector3(0,-0.065,0.254),Vector3(0.039,0.063,0.037),ink).rotation.x = -0.3
 	else:
-		oval(pivot,Vector3(0,0.228,-0.048),Vector3(0.206,0.213,0.285),pearl)
-		oval(pivot,Vector3(0,0.244,0.103),Vector3(0.156,0.178,0.155),white)
-		oval(pivot,Vector3(0,0.184,-0.328),Vector3.ONE*0.095,white)
-		face.position = Vector3(0,0.415,0.165)
-		oval(face,Vector3.ZERO,Vector3(0.186,0.174,0.169),white)
-		for side in [-1,1]:
-			var ear = Node3D.new()
-			face.add_child(ear)
-			ear.position = Vector3(side*0.067,0.111,-0.038)
-			ears.append(ear)
-			oval(ear,Vector3(0,0.142,0),Vector3(0.056,0.187,0.042),pearl)
-			oval(ear,Vector3(0,0.152,0.024),Vector3(0.033,0.143,0.022),"f4b4b5")
-			oval(face,Vector3(side*0.042,-0.049,0.143),Vector3(0.062,0.054,0.06),white)
-			oval(pivot,Vector3(side*0.132,0.158,-0.117),Vector3(0.119,0.149,0.168),white)
-			for leg in [-1,1]:
-				var foot = oval(pivot,Vector3(side*(0.128-0.04*leg),0.045,0.056+leg*0.156),Vector3(0.061,0.054,0.11),pearl)
-				feet.append(foot)
-		if companion:
-			var bow = Node3D.new()
-			face.add_child(bow)
-			bow.position = Vector3(-0.082,0.142,0.097)
-			bow.rotation.z = 0.18
-			for sign_x in [-1,1]:
-				oval(bow,Vector3(sign_x*0.055,0,0),Vector3(0.061,0.046,0.032),"d61337",sign_x*0.22)
-				oval(bow,Vector3(sign_x*0.032,-0.047,0),Vector3(0.022,0.061,0.013),"a9072b",sign_x*0.51)
-			oval(bow,Vector3(0,0,0.026),Vector3.ONE*0.033,"fa2946")
-		nose = oval(face,Vector3(0,-0.02,0.201),Vector3(0.028,0.02,0.017),"ba6b72")
+		bunny()
 	for side in [-1,1]:
 		var eye = Node3D.new()
 		face.add_child(eye)
 		eyes.append(eye)
-		eye.position = Vector3(side*0.11,0.021,0.25) if bird else Vector3(side*0.106,0.021,0.132)
+		eye.position = Vector3(side*0.11,0.021,0.25) if bird else Vector3(side*0.113,0.015,0.114)
 		if bird:
 			oval(eye,Vector3.ZERO,Vector3.ONE*0.065,"e9a02a")
-		var radius = 0.043 if bird else 0.027
+		var radius = 0.043 if bird else 0.032
 		oval(eye,Vector3(0,0,0.034 if bird else 0.0),Vector3.ONE*radius,ink)
 		oval(eye,Vector3(-0.008,0.01,0.075 if bird else 0.024),Vector3.ONE*0.008,"ffffff")
 
@@ -105,7 +76,7 @@ func _process(dt):
 		return
 	var delta_eye = to_local(camera.global_position)
 	var dist = delta_eye.length()
-	if dist>32 and progress<0 and not joined:
+	if dist>32 and progress<0:
 		return
 	var limit = 1.54 if bird else 0.57
 	var look = clampf(atan2(delta_eye.x,delta_eye.z),-limit,limit)
@@ -120,80 +91,125 @@ func _process(dt):
 	for i in 2:
 		ears[i].rotation.z = (0.27+0.085*sin(phase*3+i))*(1-2*i)
 		ears[i].rotation.x = -0.19+0.11*sin(phase*2+i)
-	if companion:
-		follow_player(camera,dt)
+	if escaped:
 		return
-	rest = maxf(0.0,rest-dt)
-	if progress<0:
-		rotation.y = lerp_angle(rotation.y,atan2(target.x-start.x,target.z-start.z),1.0-exp(-3.0*dt)) if rest>0 else rotation.y
-	if progress<0 and dist<3.1 and rest<=0:
-		progress = 0
-		rotation.y = atan2(target.x-start.x,target.z-start.z)
-	if progress>=0:
-		progress = minf(1.0,progress+dt/2.35)
-		var step_t = fmod(progress*5.0,1.0)
-		var air = minf(1.0,step_t/0.79)
-		var hop = 4.0*air*(1.0-air)
-		var pos = start.lerp(target,(floor(progress*5.0)+air)/5.0)
-		position = get_parent().point(pos.x,pos.z)+Vector3.UP*0.245*hop
-		pivot.rotation.x = -0.24*sin(air*TAU)
-		for i in 4:
-			feet[i].position.z = 0.056+(0.156+0.068*hop)*(-1 if i%2==0 else 1)
-		if progress>=1:
-			target = start
-			start = position
-			rest = 6.5
-			progress = -1
-
-func follow_player(camera,dt):
-	var player = camera.position
-	player.y = 0.0
-	var here = Vector3(position.x,0,position.z)
-	if not joined:
-		if here.distance_to(player)>3.4:
+	if progress < 0.0:
+		pivot.scale.y = 1.0+0.013*sin(phase*3.6)
+		if Vector2(delta_eye.x,delta_eye.z).length()>3.15:
 			return
-		joined = true
-		last_player = player
-		destination = here
-		delay = 0.45
-	var moving = player.distance_to(last_player)>0.001
-	if moving:
-		var ahead = Vector3.FORWARD.rotated(Vector3.UP,camera.rotation.y)
-		var side = Vector3.RIGHT.rotated(Vector3.UP,camera.rotation.y)
-		destination = player+ahead*2.45-side*0.79
-		destination.x = clampf(destination.x,-46,46)
-		destination.z = clampf(destination.z,-46,46)
-		for i in 7:
-			var guard = get_parent().get_node("Keeper%d"%i).position
-			guard.y = 0
-			if destination.distance_to(guard)<0.92:
-				destination = guard+guard.direction_to(player)*0.96
-		if destination.distance_to(Vector3(2.58,0,5))<1.2:
-			destination = player-side*1.1
-	last_player = player
-	delay = maxf(0,delay-dt)
-	var gap = here.distance_to(destination)
-	var direction = player-here
-	if progress<0 and delay<=0 and gap>0.48:
-		start = position
-		var length_step = minf(gap,clampf(0.62+gap*0.48,0.68,1.93))
-		target = here+here.direction_to(destination)*length_step
-		target = get_parent().point(target.x,target.z)
-		flight = clampf(0.37-gap*0.041,0.235,0.35)
-		progress = 0
-	if progress>=0:
-		direction = target-start
-		progress = minf(1,progress+dt/flight)
-		var hop = 4.0*progress*(1.0-progress)
-		var pos = start.lerp(target,progress)
-		position = get_parent().point(pos.x,pos.z)
-		position.y = maxf(position.y,pos.y)+hop*flight*0.85
-		pivot.rotation.x = -0.21*sin(TAU*progress)
-		for i in 4:
-			feet[i].position.z = 0.056+(0.156+0.072*hop)*(-1 if i%2==0 else 1)
-		if progress>=1:
-			progress = -1
-			delay = 0.028
-	if direction.length_squared()>0.001:
-		rotation.y = lerp_angle(rotation.y,atan2(direction.x,direction.z),1.0-exp(-9.0*dt))
-	face.rotation.x = lerpf(face.rotation.x,-0.22 if progress<0 else 0.0,1.0-exp(-6.0*dt))
+		progress = 0.0
+		heading = rotation.y
+	progress += dt
+	var aim = route[hop_index+1]-route[hop_index]
+	var yaw = atan2(aim.x,aim.z)
+	if progress<0.19:
+		rotation.y = lerp_angle(heading,yaw,smoothstep(0.0,0.19,progress))
+		pivot.scale.y = 1.0-0.16*sin(PI*progress/0.19)
+		return
+	rotation.y = yaw
+	var t = clampf((progress-0.19)/0.32,0.0,1.0)
+	var air = minf(t/0.88,1.0)
+	var lift = 4.0*air*(1.0-air)
+	var p = route[hop_index].lerp(route[hop_index+1],air)
+	position = get_parent().point(p.x,p.z)
+	position.y = maxf(position.y,p.y)+lift*0.31
+	pivot.rotation.x = -0.21*sin(air*TAU)
+	pivot.scale = Vector3(1,1-0.09*lift,1+0.13*lift)
+	face.rotation.y = 0
+	for ear in ears:
+		ear.rotation.x = -0.23-0.88*lift
+	for i in feet.size():
+		feet[i].position.z = (0.205+lift*0.033) if i%2 else (-0.07-lift*0.15)
+	if t>=1:
+		hop_index+=1
+		progress = 0.19
+		if hop_index==route.size()-1:
+			escaped = true
+			progress = -1.0
+
+func plan_escape(trunks,saplings):
+	var obstacles = []
+	for tr in trunks:
+		obstacles.append(Vector2(tr.origin.x,tr.origin.z))
+	for plant in saplings:
+		obstacles.append(Vector2(plant.x,plant.z))
+	var best = INF
+	for k in range(-12,13):
+		var cost = absf(k)*0.055
+		var path = [start]
+		for j in range(1,10):
+			var z = start.z+j*k*0.065
+			var p = get_parent().point(start.x+flank*j*1.12,z)
+			var before = path.back()
+			cost += pow(absf(p.y-before.y),2)
+			for spot in obstacles:
+				if absf(spot.x-p.x)>2 or absf(spot.y-p.z)>2:
+					continue
+				var closest = Geometry2D.get_closest_point_to_segment(spot,Vector2(before.x,before.z),Vector2(p.x,p.z))
+				cost += maxf(0,0.92-closest.distance_to(spot))*35
+			path.append(p)
+		if cost<best:
+			best = cost
+			route = path
+
+# Cross sections carry height, lateral radius, depth and forward offset.
+func coat(parent, key, rings):
+	if not shapes.has(key):
+		var st = SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var last = []
+		for i in range((rings.size()-1)*5+1):
+			var k = mini(floori(i/5.0),rings.size()-2)
+			var t = i/5.0-k
+			var a = rings[k]
+			var b = rings[k+1]
+			var c = rings[maxi(0,k-1)]
+			var d = rings[mini(k+2,rings.size()-1)]
+			var r = a.lerp(b,t)+0.5*t*(1-t)*((a-c-b+a)*(1-t)-(d-b-b+a)*t)
+			var row = []
+			for j in 36:
+				var angle = TAU*j/36.0
+				row.append(Vector3(sin(angle)*r.y,r.x,cos(angle)*r.z+r.w))
+			if i>0:
+				for j in 36:
+					var m = (j+1)%36
+					for v in [last[j],row[j],last[m],last[m],row[j],row[m]]:
+						var shade = smoothstep(rings[0].x,rings[-1].x,v.y)
+						st.set_color(Color("acbbd1").lerp(Color("fffaf2"),sqrt(shade)))
+						st.add_vertex(v)
+			last = row
+		st.index()
+		st.generate_normals()
+		var mat = StandardMaterial3D.new()
+		mat.vertex_color_use_as_albedo = true
+		mat.roughness = 0.94
+		mat.rim_enabled = true
+		mat.rim = 0.42
+		mat.rim_tint = 0.65
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		st.set_material(mat)
+		shapes[key] = st.commit()
+	var skin = MeshInstance3D.new()
+	skin.mesh = shapes[key]
+	parent.add_child(skin)
+
+func bunny():
+	coat(pivot,"body",[Vector4(0.044,0.002,0.002,-0.06),Vector4(0.083,0.162,0.237,-0.067),Vector4(0.19,0.201,0.306,-0.058),Vector4(0.295,0.182,0.274,-0.033),Vector4(0.385,0.135,0.163,0.066),Vector4(0.46,0.097,0.097,0.137),Vector4(0.49,0.002,0.002,0.14)])
+	face.position = Vector3(0,0.434,0.153)
+	coat(face,"cheeks",[Vector4(-0.143,0.002,0.002,0.033),Vector4(-0.108,0.116,0.139,0.039),Vector4(-0.053,0.168,0.181,0.022),Vector4(0.017,0.159,0.157,0),Vector4(0.101,0.125,0.128,-0.02),Vector4(0.145,0.071,0.076,-0.026),Vector4(0.16,0.002,0.002,-0.026)])
+	oval(pivot,Vector3(0,0.204,-0.354),Vector3(0.092,0.098,0.084),"fffaf5")
+	for s in [-1,1]:
+		var ear = Node3D.new()
+		face.add_child(ear)
+		ear.position = Vector3(s*0.062,0.105,-0.04)
+		ears.append(ear)
+		coat(ear,"ear",[Vector4(-0.03,0.023,0.021,0),Vector4(0.095,0.051,0.034,0),Vector4(0.21,0.048,0.03,-0.018),Vector4(0.29,0.028,0.018,-0.05),Vector4(0.31,0.001,0.001,-0.064)])
+		oval(ear,Vector3(0,0.147,0.014),Vector3(0.033,0.128,0.016),"e7a9a2").rotation.x=-0.145
+		oval(face,Vector3(0.043*s,-0.067,0.17),Vector3(0.062,0.05,0.045),"fffaf2")
+		oval(pivot,Vector3(s*0.139,0.146,-0.132),Vector3(0.096,0.146,0.16),"e2e7ee")
+		oval(pivot,Vector3(s*0.091,0.122,0.16),Vector3(0.048,0.104,0.05),"f3f0ef").rotation.x=-0.25
+		feet.append(oval(pivot,Vector3(s*0.153,0.041,-0.07),Vector3(0.062,0.048,0.128),"edeef1"))
+		feet.append(oval(pivot,Vector3(s*0.092,0.033,0.205),Vector3(0.046,0.039,0.073),"fffaf2"))
+		for j in 3:
+			oval(face,Vector3(s*0.131,-0.064+0.015*j,0.201),Vector3(0.102,0.0014,0.0014),"b5a49e",s*(j-1)*0.17)
+	nose = oval(face,Vector3(0,-0.029,0.206),Vector3(0.024,0.015,0.014),"b76570")
