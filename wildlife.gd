@@ -10,72 +10,29 @@ var escaped = false
 var heading = 0.0
 var phase = 0.0
 var pivot = Node3D.new()
-var face = Node3D.new()
-var eyes = []
+var gaze = 0.0
 var fur = ShaderMaterial.new()
 var start = Vector3.ZERO
 var progress = -1.0
-var shapes = {}
-
-func oval(parent,p,r,color,tilt=0.0):
-	var n = MeshInstance3D.new()
-	if not shapes.has(color):
-		var mesh = SphereMesh.new()
-		mesh.radius = 1.0
-		mesh.height = 2.0
-		mesh.radial_segments = 14
-		mesh.rings = 8
-		var mat = StandardMaterial3D.new()
-		mat.albedo_color = Color(color)
-		mat.roughness = 0.86
-		mesh.material = mat
-		shapes[color] = mesh
-	n.mesh = shapes[color]
-	n.position = p
-	n.rotation.z = tilt
-	n.scale = r
-	n.visibility_range_end = 35
-	parent.add_child(n)
-	return n
 
 func build():
 	add_child(pivot)
-	pivot.add_child(face)
-	var white = "fffaf1"
-	var pearl = "e3eaf5"
-	var ink = "251c2c"
-	if not bird:
-		var model = preload("res://rabbit.glb").instantiate()
-		pivot.add_child(model)
-		var body = model if model is MeshInstance3D else model.find_children("*","MeshInstance3D")[0]
-		fur.shader = preload("res://rabbit.gdshader")
-		fur.set_shader_parameter("fur",body.get_active_material(0).albedo_texture)
+	var scene = preload("res://owl.glb") if bird else preload("res://rabbit.glb")
+	var model = scene.instantiate()
+	pivot.add_child(model)
+	var body = model if model is MeshInstance3D else model.find_children("*","MeshInstance3D")[0]
+	fur.shader = preload("res://owl.gdshader") if bird else preload("res://rabbit.gdshader")
+	fur.set_shader_parameter("feathers" if bird else "fur",body.get_active_material(0).albedo_texture)
+	body.material_override = fur
+	body.visibility_range_end = 35
+	if bird:
+		model.scale = Vector3.ONE*0.88
+		model.rotation.y = -PI/2
+		model.position = Vector3(0.01,0.43,-0.09)
+	else:
 		fur.set_shader_parameter("offset",phase)
-		body.material_override = fur
-		body.visibility_range_end = 35
 		model.scale = Vector3.ONE*0.85
 		model.position.y = 0.37
-		return
-	oval(pivot,Vector3(0,0.34,0),Vector3(0.255,0.34,0.22),pearl)
-	oval(pivot,Vector3(0,0.32,0.07),Vector3(0.21,0.27,0.166),white)
-	face.position.y = 0.61
-	oval(face,Vector3.ZERO,Vector3(0.295,0.251,0.248),pearl)
-	for side in [-1,1]:
-		oval(pivot,Vector3(side*0.22,0.32,-0.043),Vector3(0.09,0.267,0.17),"c6d2e2",side*0.14)
-		for i in 3:
-			oval(pivot,Vector3(side*0.237,0.22+0.066*i,0.11),Vector3(0.035,0.012,0.016),"758399",side*0.32)
-		oval(pivot,Vector3(side*0.094,0.048,0.048),Vector3(0.071,0.061,0.101),"826346")
-		oval(face,Vector3(side*0.112,0.0,0.172),Vector3(0.151,0.17,0.091),white)
-	oval(face,Vector3(0,-0.065,0.254),Vector3(0.039,0.063,0.037),ink).rotation.x = -0.3
-	for side in [-1,1]:
-		var eye = Node3D.new()
-		face.add_child(eye)
-		eyes.append(eye)
-		eye.position = Vector3(side*0.11,0.021,0.25)
-		oval(eye,Vector3.ZERO,Vector3.ONE*0.065,"e9a02a")
-		var radius = 0.043
-		oval(eye,Vector3(0,0,0.034),Vector3.ONE*radius,ink)
-		oval(eye,Vector3(-0.008,0.01,0.07524),Vector3.ONE*0.008,"ffffff")
 
 func _process(dt):
 	phase += dt
@@ -87,13 +44,13 @@ func _process(dt):
 	if dist>32 and progress<0:
 		return
 	if bird:
-		var limit = 1.54
-		var look = clampf(atan2(delta_eye.x,delta_eye.z),-limit,limit)
-		face.rotation.y = lerp_angle(face.rotation.y,look*(1.0-smoothstep(5.0,12.0,dist)),1.0-exp(-3.5*dt))
-		face.rotation.z = 0.09*sin(phase*1.32)
-		for eye in eyes:
-			eye.scale.y = 0.05+0.95*smoothstep(0.0,0.11,abs(fmod(phase,4.7)-2.0))
-		face.rotation.x = 0.16+0.055*sin(phase*1.67)
+		var attention = 1.0-smoothstep(5.0,13.0,dist)
+		var target = clampf(atan2(delta_eye.x,delta_eye.z-0.13),-1.39,0.53)
+		gaze = lerpf(gaze,target*attention,1.0-exp(-3.4*dt))
+		var down = atan2(0.72-delta_eye.y,Vector2(delta_eye.x,delta_eye.z).length())
+		fur.set_shader_parameter("turn",0.86+gaze+0.035*sin(phase*1.2))
+		fur.set_shader_parameter("nod",clampf(down,0.0,0.37)*attention+0.025*sin(phase*1.7))
+		fur.set_shader_parameter("blink",1.0-smoothstep(0.01,0.125,absf(fmod(phase,4.7)-2.0)))
 		return
 	if escaped:
 		return

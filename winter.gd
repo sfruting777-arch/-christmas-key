@@ -313,7 +313,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   14      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   15      %d FPS" % Engine.get_frames_per_second()
 
 func lanterns():
 	var model_cache = {}
@@ -492,7 +492,6 @@ func powder_fall(dt):
 	next_fall = rng.randf_range(3.7,7.1)
 
 func wildlife(trunks,trees):
-	var shared = {}
 	for i in range(1,4):
 		var z = [19.5,-10.0,-32.0][i-1]
 		var side = -1 if i%2 else 1
@@ -524,8 +523,7 @@ func wildlife(trunks,trees):
 		owl.name = "Owl%d"%i
 		owl.bird = true
 		owl.phase = 1.73*i
-		owl.shapes = shared
-		owl.position = perch+Vector3.UP*0.12
+		owl.position = perch+Vector3.UP*0.14
 		owl.rotation.y = -side*1.02
 		add_child(owl)
 		owl.build()
