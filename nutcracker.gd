@@ -115,32 +115,58 @@ func make_key():
 	var tool = SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	tool.set_material(metal)
-	for ring in [Vector3(0,0.127,0.102),Vector3(-0.085,0.21,0.053),Vector3(0.085,0.21,0.053),Vector3(0,0.25,0.057)]:
-		var torus = TorusMesh.new()
-		torus.inner_radius = ring.z-0.017
-		torus.outer_radius = ring.z+0.017
-		torus.rings = 28
-		torus.ring_segments = 8
-		tool.append_from(torus,0,Transform3D(Basis(Vector3.RIGHT,PI/2),Vector3(ring.x,ring.y,0)))
-	var shaft = CylinderMesh.new()
-	shaft.top_radius = 0.024
-	shaft.bottom_radius = 0.024
-	shaft.height = 0.47
-	shaft.radial_segments = 16
-	tool.append_from(shaft,0,Transform3D(Basis.IDENTITY,Vector3(0,-0.20,0)))
-	for y in [0.025,-0.078,-0.30]:
-		var collar = SphereMesh.new()
-		collar.radial_segments = 14
-		collar.rings = 6
-		tool.append_from(collar,0,Transform3D(Basis.IDENTITY.scaled(Vector3(0.087,0.016,0.087)),Vector3(0,y,0)))
-	for y in [-0.35,-0.41]:
+	# The open curve, crossbar and downward chevron reproduce the approved emblem.
+	var curve = Curve3D.new()
+	curve.add_point(Vector3(-0.13,0.255,0),Vector3.ZERO,Vector3(-0.19,0.20,0))
+	curve.add_point(Vector3(0.025,0.525,0),Vector3(-0.23,0.015,0),Vector3(0.245,-0.008,0))
+	curve.add_point(Vector3(0.115,0.255,0),Vector3(0.19,0.13,0),Vector3(-0.09,-0.065,0))
+	curve.add_point(Vector3(0,0.105,0),Vector3(0,0.085,0))
+	var points = []
+	for i in 65:
+		points.append(curve.sample_baked(curve.get_baked_length()*i/64.0,true))
+	key_tube(tool,points,0.013)
+	key_tube(tool,[Vector3(-0.115,0.105,0),Vector3(0.115,0.105,0)],0.012)
+	key_tube(tool,[Vector3(0,0.105,0),Vector3(0,0.018,0)],0.012)
+	key_tube(tool,[Vector3(-0.1,0.025,0),Vector3(0,-0.078,0),Vector3(0.1,0.025,0)],0.013)
+	key_tube(tool,[Vector3(0,-0.078,0),Vector3(0,-0.57,0)],0.017)
+	for y in [-0.105,-0.14,-0.545]:
+		var collar = TorusMesh.new()
+		collar.inner_radius=0.016
+		collar.outer_radius=0.025
+		collar.rings=20
+		collar.ring_segments=8
+		tool.append_from(collar,0,Transform3D(Basis.IDENTITY,Vector3(0,y,0)))
+	for y in [-0.44,-0.51]:
 		var tooth = BoxMesh.new()
-		tooth.size = Vector3(0.12 if y< -0.4 else 0.085,0.036,0.045)
+		tooth.size = Vector3(0.085 if y< -0.5 else 0.062,0.027,0.025)
 		tool.append_from(tooth,0,Transform3D(Basis.IDENTITY,Vector3(tooth.size.x/2,y,0)))
 	var model = MeshInstance3D.new()
 	model.mesh = tool.commit()
 	key.add_child(model)
+	# Keep the grip pivot fixed while setting the total world height to 18 cm.
+	key.scale = Vector3.ONE*(0.18/(model.mesh.get_aabb().size.y*figure.scale.y))
 	return key
+
+func key_tube(tool,points,radius):
+	# A round cross-section keeps the emblem readable from either side.
+	for i in range(points.size()-1):
+		var tangent=(points[i+1]-points[i]).normalized()
+		var sideways=tangent.cross(Vector3.BACK).normalized()
+		for j in 12:
+			var a=TAU*j/12
+			var b=TAU*(j+1)/12
+			var na=sideways*cos(a)+Vector3.BACK*sin(a)
+			var nb=sideways*cos(b)+Vector3.BACK*sin(b)
+			for item in [[points[i]+na*radius,na],[points[i+1]+na*radius,na],[points[i+1]+nb*radius,nb],[points[i]+na*radius,na],[points[i+1]+nb*radius,nb],[points[i]+nb*radius,nb]]:
+				tool.set_normal(item[1])
+				tool.add_vertex(item[0])
+	for p in [points[0],points[-1]]:
+		var cap=SphereMesh.new()
+		cap.radius=radius
+		cap.height=radius*2
+		cap.radial_segments=12
+		cap.rings=6
+		tool.append_from(cap,0,Transform3D(Basis.IDENTITY,p))
 
 func _process(_dt):
 	var clock = Time.get_ticks_msec()*0.001
