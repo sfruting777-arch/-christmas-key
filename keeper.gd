@@ -5,6 +5,7 @@ var arm = Node3D.new()
 var guide = Node3D.new()
 var sword = Node3D.new()
 var pointing = 0.0
+var guides_path = false
 var salute = 2.0
 var waiting = true
 var head = Node3D.new()
@@ -56,6 +57,7 @@ func rod(parent,a,b,r,tint):
 	n.quaternion = Quaternion(Vector3.UP,(b-a).normalized())
 
 func _ready():
+	guides_path = position.x>get_parent().path_x(position.z)
 	var coat = "981936"
 	var gold = "e9ad48"
 	var boot = "2b1d29"
@@ -136,26 +138,26 @@ func sabre():
 	var gold = "e9ad48"
 	var grip = Vector3(-0.285,0.445,0.07)
 	var axis = Vector3(0.31,0.95,0).normalized()
-	var guard = grip-axis*0.048
-	rod(sword,grip-axis*0.038,grip+axis*0.075,0.019,"2b1d29")
-	for i in 4:
-		var ring = grip+axis*(i*0.023-0.022)
-		rod(sword,ring,ring+axis*0.005,0.020,gold)
-	part(sword,grip+axis*0.081,Vector3(0.026,0.021,0.024),gold)
-	rod(sword,guard+Vector3(-0.066,0,0),guard+Vector3(0.055,0,0),0.012,gold)
-	var last = guard+Vector3(-0.066,0,0)
+	var guard = grip-axis*0.112
+	rod(sword,grip-axis*0.105,grip+axis*0.098,0.024,"2b1d29")
+	for i in 7:
+		var ring = grip+axis*(i*0.03-0.09)
+		rod(sword,ring,ring+axis*0.007,0.025,gold)
+	part(sword,grip+axis*0.11,Vector3(0.034,0.026,0.031),gold)
+	rod(sword,guard+Vector3(-0.095,0,0),guard+Vector3(0.080,0,0),0.017,gold)
+	var last = guard+Vector3(-0.095,0,0)
 	for i in range(1,9):
 		var t = i/8.0
-		var q = guard.lerp(grip+axis*0.077,t)+Vector3(-0.066*cos(PI*t*0.5),0,0.006)
-		rod(sword,last,q,0.008,gold)
+		var q = guard.lerp(grip+axis*0.10,t)+Vector3(-0.095*cos(PI*t*0.5),0,0.006)
+		rod(sword,last,q,0.011,gold)
 		last = q
 	var st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var prev = []
 	for i in 17:
 		var t = i/16.0
-		var center = guard-axis*(0.02+0.37*t)+Vector3(-0.082*t*t,0,0)
-		var radius = 0.023*sqrt(1.0-t)+0.0015
+		var center = guard-axis*(0.02+0.46*t)+Vector3(-0.125*t*t,0,0)
+		var radius = 0.034*pow(1.0-t,0.35)+0.0025
 		var across = Vector3(axis.y,-axis.x,0)*radius
 		var ring = [center+across,center+Vector3(0,0,0.006),center-across,center-Vector3(0,0,0.006)]
 		if i>0:
@@ -222,11 +224,17 @@ func _process(delta):
 			waiting = false
 			salute = 0.0
 		salute = minf(2.0,salute+delta)
-		pointing = lerpf(pointing,1.0-smoothstep(4.0,7.0,distance),1.0-exp(-2.6*delta))
+		pointing = lerpf(pointing,(1.0-smoothstep(4.0,7.0,distance)) if guides_path else 0.0,1.0-exp(-2.6*delta))
 		var z_next = move_toward(position.z,5.0,5.0)
-		var target = get_parent().point(get_parent().path_x(z_next),z_next)+Vector3.UP*0.85
-		var aim = (to_local(target)-guide.position).normalized()
+		var road = get_parent()
+		var along = Vector3(road.path_x(z_next)-road.path_x(position.z),0,z_next-position.z).normalized()
+		along.y = 0.36
+		var aim = (global_basis.inverse()*along.normalized()).normalized()
 		var turn = Quaternion(Vector3(-0.31,-0.95,0).normalized(),aim)
+		# Present the broad face of the blade vertically, instead of its thin edge.
+		var across = turn*Vector3(0.95,-0.31,0).normalized()
+		var up = (Vector3.UP-aim*aim.dot(Vector3.UP)).normalized()
+		turn = Quaternion(aim,across.signed_angle_to(up,aim))*turn
 		guide.quaternion = Quaternion.IDENTITY.slerp(turn,pointing)
 		var weight = 1.0-smoothstep(4.5,8.0,p.length())
 		head.rotation.y = lerp_angle(head.rotation.y,clampf(atan2(p.x,p.z),-0.98,0.98)*weight,1.0-exp(-5.0*delta))
