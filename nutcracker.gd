@@ -162,6 +162,7 @@ func key_tube(destination,points,radius):
 			for item in [[points[i]+na*radius,na],[points[i+1]+na*radius,na],[points[i+1]+nb*radius,nb],[points[i]+na*radius,na],[points[i+1]+nb*radius,nb],[points[i]+nb*radius,nb]]:
 				tool.set_normal(item[1])
 				tool.add_vertex(item[0])
+	tool.index()
 	destination.append_from(tool.commit(),0,Transform3D.IDENTITY)
 	for p in [points[0],points[-1]]:
 		var cap=SphereMesh.new()
