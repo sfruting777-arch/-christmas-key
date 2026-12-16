@@ -15,6 +15,11 @@ var orbit_yaw = -0.43
 var orbit_pitch = -0.20
 var camera_target = Vector3.ZERO
 var player_obstacles: Array[Vector3] = []
+# Special player-only boundaries (x, combined radius, z).
+# The ordinary forest and the camera keep their existing collision behavior.
+var feature_obstacles: Array[Vector3] = []
+const HOLIDAY_CLEARANCE = 1.80
+const KEEPER_CLEARANCE = 0.86
 const CAMERA_DISTANCE = 3.8
 
 func path_x(z):
@@ -335,6 +340,10 @@ func _ready():
 	for sapling in young_trees:
 		player_obstacles.append(Vector3(sapling.x,0,sapling.z))
 	player_obstacles.append(Vector3(2.58,0,5.0))
+	feature_obstacles.append(Vector3(2.58,HOLIDAY_CLEARANCE if not SHOW_GRAND_TREE else HOLIDAY_CLEARANCE/0.23,5.0))
+	for i in 7:
+		var keeper = get_node("Keeper%d" % i)
+		feature_obstacles.append(Vector3(keeper.position.x,KEEPER_CLEARANCE,keeper.position.z))
 	princess.name = "Princess"
 	princess.position = point(path_x(33),33)
 	princess.rotation.y = orbit_yaw + PI
@@ -417,7 +426,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   57      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   58      %d FPS" % Engine.get_frames_per_second()
 
 
 func update_princess(move: Vector2,dt: float):
@@ -433,6 +442,9 @@ func update_princess(move: Vector2,dt: float):
 			offset = offset.normalized()*0.46
 			p.x = obstacle.x+offset.x
 			p.z = obstacle.z+offset.y
+	var safe_position = slide_around_features(Vector2(original.x,original.z),Vector2(p.x,p.z))
+	p.x = safe_position.x
+	p.z = safe_position.y
 	p.y = ground(p.x,p.z)
 	princess.position = p
 	var travelled = Vector2(p.x-original.x,p.z-original.z).length()
@@ -442,6 +454,45 @@ func update_princess(move: Vector2,dt: float):
 	princess.update_breath(dt)
 	footsteps.advance(travelled)
 	update_princess_camera(dt)
+
+func slide_around_features(start: Vector2, target: Vector2) -> Vector2:
+	# Sweep the path against the eight circles, then keep the tangential part
+	# of the requested move. This also prevents tunneling on slow frames.
+	var pos = start
+	var motion = target-start
+	for feature in feature_obstacles:
+		var center = Vector2(feature.x,feature.z)
+		var offset = pos-center
+		if offset.length_squared()<feature.y*feature.y:
+			var normal = offset.normalized() if offset.length_squared()>0.000001 else Vector2(0,1)
+			pos = center+normal*(feature.y+0.0001)
+	for iteration in 3:
+		var speed_squared = motion.length_squared()
+		if speed_squared<0.000000001:
+			break
+		var first = 1.0
+		var hit_normal = Vector2.ZERO
+		for feature in feature_obstacles:
+			var center = Vector2(feature.x,feature.z)
+			var offset = pos-center
+			var b = offset.dot(motion)
+			if b>=0.0:
+				continue
+			var c = offset.length_squared()-feature.y*feature.y
+			var discriminant = b*b-speed_squared*c
+			if discriminant<0.0:
+				continue
+			var t = maxf(0.0,(-b-sqrt(discriminant))/speed_squared)
+			if t<first:
+				first = t
+				hit_normal = (offset+motion*t).normalized()
+		pos += motion*first
+		if hit_normal==Vector2.ZERO:
+			break
+		pos += hit_normal*0.0001
+		var remaining = motion*(1.0-first)
+		motion = remaining-hit_normal*minf(remaining.dot(hit_normal),0.0)
+	return pos
 
 func update_princess_camera(dt: float):
 	var target = princess.position+Vector3.UP*0.92
