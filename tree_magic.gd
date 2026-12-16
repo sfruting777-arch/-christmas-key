@@ -1,12 +1,8 @@
 extends Node3D
 
 var camera: Camera3D
-var world
 var bulbs: StandardMaterial3D
 var halo: StandardMaterial3D
-var candle_tops = []
-var flames = []
-var candle_lights = []
 var lights = []
 var anchors = []
 var builders = {}
@@ -109,7 +105,6 @@ func _ready():
 				append(bead,ruby,Transform3D(basis,center-Vector3.UP*0.063))
 			2:
 				append(star,star_colors[(i/3)%4],Transform3D(basis.scaled(Vector3.ONE*1.18),center))
-	make_candles(gold,thread)
 	for mat in builders:
 		var item=MeshInstance3D.new()
 		item.mesh=builders[mat].commit()
@@ -145,15 +140,6 @@ func _process(dt):
 	halo.albedo_color=Color(1,1,1,lerpf(0.27,0.85,breath))
 	for i in lights.size():
 		lights[i].light_energy=lerpf(0.38,1.02,breath)
-	for i in candle_tops.size():
-		var flicker=1.0+0.10*sin(elapsed*7.1+i*1.9)+0.055*sin(elapsed*12.7+i)
-		var tilt=0.0036*sin(elapsed*3.1+i*2.1)
-		for layer in flames.size():
-			var scale=Vector3(0.0174,0.045*flicker,0.0174) if layer==0 else Vector3(0.0084,0.0282*flicker,0.0084)
-			var p=candle_tops[i]+Vector3(tilt,0.041 if layer==0 else 0.025,0)
-			flames[layer].set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(scale),p))
-	for i in candle_lights.size():
-		candle_lights[i].light_energy=0.50+0.035*sin(elapsed*7.1+i*1.9)
 	for i in 64:
 		var phase=fposmod(elapsed*(0.10+0.02*sin(i*7.0))+i*0.618034,1.0)
 		var height=phase*3.7
@@ -162,91 +148,3 @@ func _process(dt):
 		var p=Vector3(cos(angle)*radius,0.25+height,sin(angle)*radius)
 		var fade=sin(PI*phase)*proximity*(0.5+0.5*pow(0.5+0.5*sin(elapsed*2+i*3.1),3))
 		sparks.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*maxf(0.001,fade)),p))
-
-
-func collect_candle(node,transform,parts):
-	var pose=transform
-	if node is Node3D:
-		pose=transform*node.transform
-	if node is MeshInstance3D:
-		parts.append([node.mesh,pose])
-	for child in node.get_children():
-		collect_candle(child,pose,parts)
-
-func make_candles(_gold,_thread):
-	var document=GLTFDocument.new()
-	var state=GLTFState.new()
-	var error=document.append_from_buffer(FileAccess.get_file_as_bytes("res://candle.glb"),"",state)
-	if error!=OK:
-		push_error("Candle GLB could not load")
-		return
-	var source=document.generate_scene(state)
-	var parts=[]
-	collect_candle(source,Transform3D.IDENTITY,parts)
-	var bounds=AABB()
-	var first=true
-	for part in parts:
-		var box=part[1]*part[0].get_aabb()
-		bounds=box if first else bounds.merge(box)
-		first=false
-	var height=0.24
-	var factor=height/bounds.size.y
-	var shift=Vector3(-bounds.get_center().x,-bounds.position.y,-bounds.get_center().z)*factor
-	var tool=SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	tool.set_material(parts[0][0].surface_get_material(0))
-	for part in parts:
-		for surface in part[0].get_surface_count():
-			tool.append_from(part[0],surface,Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*factor),shift)*part[1])
-	var mesh=tool.commit()
-	source.free()
-	var candles=MultiMesh.new()
-	candles.transform_format=MultiMesh.TRANSFORM_3D
-	candles.mesh=mesh
-	candles.instance_count=8
-	var angles=[-1.35,-0.96,-0.57,-0.19,0.19,0.57,0.96,1.35]
-	for i in 8:
-		var angle=angles[i]
-		var p=Vector3(sin(angle)*1.95,0,cos(angle)*1.95)
-		p.y=world.ground(global_position.x+p.x,global_position.z+p.z)-global_position.y
-		candles.set_instance_transform(i,Transform3D(Basis(Vector3.UP,angle),p))
-		candle_tops.append(p+Vector3.UP*(height-0.018))
-	var row=MultiMeshInstance3D.new()
-	row.name="CandleModels"
-	row.multimesh=candles
-	add_child(row)
-	for side in [-1,1]:
-		var angle=side*0.78
-		var light=OmniLight3D.new()
-		light.position=Vector3(sin(angle)*1.95,0,cos(angle)*1.95)
-		light.position.y=world.ground(global_position.x+light.position.x,global_position.z+light.position.z)-global_position.y+height
-		light.light_color=Color("ffbc66")
-		light.light_energy=0.42
-		light.omni_range=1.4
-		light.shadow_enabled=false
-		add_child(light)
-		candle_lights.append(light)
-	for layer in 2:
-		var mat=StandardMaterial3D.new()
-		mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.blend_mode=BaseMaterial3D.BLEND_MODE_ADD
-		mat.albedo_color=Color("ffad36") if layer==0 else Color("fff3bf")
-		mat.emission_enabled=true
-		mat.emission=mat.albedo_color
-		mat.emission_energy_multiplier=2.2
-		var shape=SphereMesh.new()
-		shape.radius=1.0
-		shape.height=2.0
-		shape.radial_segments=12
-		shape.rings=8
-		shape.material=mat
-		var mm=MultiMesh.new()
-		mm.transform_format=MultiMesh.TRANSFORM_3D
-		mm.mesh=shape
-		mm.instance_count=candle_tops.size()
-		var node=MultiMeshInstance3D.new()
-		node.multimesh=mm
-		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(node)
-		flames.append(mm)

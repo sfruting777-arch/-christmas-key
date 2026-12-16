@@ -335,7 +335,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   33      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   34      %d FPS" % Engine.get_frames_per_second()
 
 func lanterns():
 	var model_cache = {}
@@ -486,7 +486,6 @@ func holiday_tree(trunks,size=1.0):
 		magic.name = "TreeMagic"
 		magic.position = base_pos
 		magic.camera = cam
-		magic.world = self
 		magic.bulbs = festive_bulbs
 		magic.halo = festive_halo
 		magic.lights = []
