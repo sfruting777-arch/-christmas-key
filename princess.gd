@@ -175,3 +175,39 @@ func check_foot_contacts():
 				forward = body_forward
 			foot_contact.emit(ankle+forward*0.022,forward)
 	previous_phase = phase
+
+func play_reach():
+	if not loaded or skeleton == null:
+		return
+	if not animation_player.has_animation("Reach"):
+		var idle = animation_player.get_animation("Idle")
+		var reach: Animation = idle.duplicate(true)
+		reach.loop_mode = Animation.LOOP_NONE
+		var upper = skeleton.find_bone("mixamorig_RightArm")
+		var fore = skeleton.find_bone("mixamorig_RightForeArm")
+		if upper<0 or fore<0:
+			return
+		var parent = skeleton.get_bone_parent(upper)
+		for track in reach.get_track_count():
+			if reach.track_get_type(track)!=Animation.TYPE_ROTATION_3D or not str(reach.track_get_path(track)).ends_with(":mixamorig_RightArm"):
+				continue
+			# Aim the upper arm toward the ornament relative to the standing pose.
+			var neutral: Quaternion = idle.track_get_key_value(track,0)
+			var current = (neutral*skeleton.get_bone_rest(fore).origin).normalized()
+			var desired = (skeleton.get_bone_global_pose(parent).basis.inverse()*Vector3(-.12,.64,.76)).normalized()
+			var raised = (Quaternion(current,desired)*neutral).normalized()
+			for k in reach.track_get_key_count(track):
+				var t = reach.track_get_key_time(track,k)
+				var weight = smoothstep(.15,1.18,t)*(1.0-smoothstep(1.48,2.65,t))
+				var q: Quaternion = reach.track_get_key_value(track,k)
+				reach.track_set_key_value(track,k,q.slerp(raised,weight).normalized())
+		animation_player.get_animation_library("").add_animation("Reach",reach)
+	walking = false
+	animation_player.speed_scale = 1.0
+	animation_player.play("Reach",.16)
+
+func finish_reach():
+	if loaded:
+		walking = false
+		animation_player.speed_scale = 1.0
+		animation_player.play("Idle",.2)

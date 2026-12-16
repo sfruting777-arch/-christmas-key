@@ -11,6 +11,7 @@ var rng = RandomNumberGenerator.new()
 var princess = preload("res://princess.gd").new()
 var princess_ready = false
 var princess_tracks
+var encounter
 var orbit_yaw = -0.43
 var orbit_pitch = -0.20
 var camera_target = Vector3.ZERO
@@ -369,14 +370,25 @@ func _ready():
 	fps.add_theme_color_override("font_shadow_color",Color.BLACK)
 	fps.add_theme_font_size_override("font_size",22)
 	hud.draw.connect(draw_pad)
+	if princess_ready:
+		encounter = preload("res://encounter.gd").new()
+		add_child(encounter)
+		encounter.setup(self,hud)
 
 func draw_pad():
+	if encounter != null and encounter.active:
+		return
 	var p = base if left >= 0 else Vector2(165,hud.size.y-145)
 	hud.draw_circle(p,82,Color(0.04,0.1,0.2,0.32))
 	hud.draw_arc(p,80,0,TAU,64,Color("ecd5a4"),2,true)
 	hud.draw_circle(p+stick*62,30,Color(1,0.94,0.83,0.82))
 
 func _input(e):
+	if encounter != null:
+		if encounter.active:
+			return
+		if e is InputEventScreenTouch and e.pressed and encounter.captures(e.position):
+			return
 	if e is InputEventScreenTouch:
 		if e.pressed:
 			if e.position.x < hud.size.x/2 and left < 0:
@@ -408,7 +420,12 @@ func _process(dt):
 	var move = (stick+Input.get_vector("ui_left","ui_right","ui_up","ui_down")).limit_length()
 	if princess_ready:
 		princess_tracks.advance(dt)
-		update_princess(move,dt)
+		if encounter != null and encounter.active:
+			encounter.advance(dt)
+		else:
+			update_princess(move,dt)
+			if encounter != null:
+				encounter.nearby()
 	else:
 		var p = cam.position+Vector3(move.x,0,move.y).rotated(Vector3.UP,cam.rotation.y)*dt*5
 		p.x = clamp(p.x,-46,46)
@@ -426,7 +443,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   58      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   59      %d FPS" % Engine.get_frames_per_second()
 
 
 func update_princess(move: Vector2,dt: float):
