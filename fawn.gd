@@ -20,7 +20,15 @@ var turn_target = 0.0
 var ear_bones = []
 var ear_rest = []
 var life_clock = 0.0
-const SPEED = 0.30
+const BASE_SPEED = 0.30
+const SPEED = BASE_SPEED * 1.30
+var tracks
+var hoof_bones = []
+var previous_hoof_phases = [-1.0,-1.0,-1.0,-1.0]
+# Rest coordinates are in the skeleton's original Godot space.
+const HOOF_REST = [Vector3(.261284,.012067,.203273),Vector3(.290986,.010210,-.285880),
+ Vector3(-.570371,.011140,.208842),Vector3(-.445994,.015780,-.313727)]
+const HOOF_SHIFT = [0.0,.5,.25,.75]
 
 func setup(w):
  world = w
@@ -43,7 +51,7 @@ func setup(w):
   if player.has_animation('Walk'):
    player.get_animation('Walk').loop_mode = Animation.LOOP_LINEAR
    player.play('Walk')
-   player.speed_scale = player.get_animation("Walk").length
+   player.speed_scale = player.get_animation("Walk").length * (SPEED / BASE_SPEED)
    player.pause()
  var skeletons = model.find_children('*','Skeleton3D',true,false)
  if not skeletons.is_empty():
@@ -53,6 +61,8 @@ func setup(w):
    head_neutral = skeleton.get_bone_rest(head_index).basis.get_rotation_quaternion()
   for i in skeleton.get_bone_count():
    rest_rotations[i] = skeleton.get_bone_rest(i).basis.get_rotation_quaternion()
+  for hoof in ['Bone_018','Bone_023','Bone_004','Bone_008']:
+   hoof_bones.append(skeleton.find_bone(hoof))
   for ear in ['Bone_029','Bone_031']:
    var index = skeleton.find_bone(ear)
    if index >= 0:
@@ -62,6 +72,10 @@ func setup(w):
  for mesh in model.find_children('*','MeshInstance3D',true,false):
   mesh.extra_cull_margin = .55
   mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+ tracks = preload('res://fawn_tracks.gd').new()
+ tracks.name = 'Hoofprints'
+ add_child(tracks)
+ tracks.prepare(w)
  route = PackedVector3Array([
   w.point(-7.7,-14.0),
   w.point(-8.8,-17.0),
@@ -77,6 +91,7 @@ func _process(dt):
  if model == null or world == null or not world.princess_ready:
   return
  life_clock += dt
+ if tracks: tracks.advance(dt)
  if state == 0:
   var toward = world.princess.position-position
   if toward.length_squared()>.001:
@@ -96,6 +111,7 @@ func _process(dt):
    state = 1
    if player and player.has_animation('Walk'):
     player.play('Walk',.25)
+    previous_hoof_phases = [-1.0,-1.0,-1.0,-1.0]
  elif state == 1:
   var a = route[segment]
   var b = route[segment+1]
@@ -104,6 +120,7 @@ func _process(dt):
   var t = clampf(distance/length_m,0.0,1.0)
   var p = a.lerp(b,t)
   position = world.point(p.x,p.z)
+  update_hoofprints()
   var direction = b-a
   var target_yaw = atan2(direction.x,direction.z)-PI/2.0
   rotation.y = lerp_angle(rotation.y,target_yaw,1.0-exp(-2.5*dt))
@@ -152,3 +169,22 @@ func _process(dt):
     axis = skeleton.get_bone_global_pose(parent).basis.inverse()*axis
    var wiggle = .035*sin(life_clock*1.35+i*1.7)+.065*pow(maxf(0.0,sin(life_clock*.83+i*2.0)),12.0)
    skeleton.set_bone_pose_rotation(index,(Quaternion(axis.normalized(),wiggle)*ear_rest[i]).normalized())
+
+func update_hoofprints():
+ if not tracks or not skeleton or not player or hoof_bones.size()!=4:
+  return
+ var clip_length = player.get_animation('Walk').length
+ if clip_length<=0.0:return
+ var clock = player.current_animation_position / clip_length
+ skeleton.force_update_all_bone_transforms()
+ var forward = global_transform.basis.x.normalized()
+ for i in 4:
+  var phase = fposmod(clock + HOOF_SHIFT[i],1.0)
+  var prev: float = previous_hoof_phases[i]
+  if prev>=0.0 and phase<prev and hoof_bones[i]>=0:
+   var bone = hoof_bones[i]
+   var pose = skeleton.get_bone_global_pose(bone)
+   var rest = skeleton.get_bone_global_rest(bone)
+   var point = skeleton.to_global(pose * (rest.affine_inverse() * HOOF_REST[i]))
+   tracks.stamp(point,forward)
+  previous_hoof_phases[i] = phase
