@@ -92,11 +92,23 @@ func detail_tree(close_mesh,far_mesh,pose):
 		instances.instance_count=1
 		instances.set_instance_transform(0,pose)
 		node.multimesh=instances
+		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if close:
 			node.visibility_range_end=22.0
 		else:
 			node.visibility_range_begin=22.0
 		add_child(node)
+	# One constant shadow mesh avoids changing the projected silhouette when
+	# the visible tree switches detail levels as the camera moves.
+	var shadow = MultiMeshInstance3D.new()
+	var stable = MultiMesh.new()
+	stable.transform_format = MultiMesh.TRANSFORM_3D
+	stable.mesh = far_mesh
+	stable.instance_count = 1
+	stable.set_instance_transform(0,pose)
+	shadow.multimesh = stable
+	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	add_child(shadow)
 
 var needles = StandardMaterial3D.new()
 
@@ -477,7 +489,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   79      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   80      %d FPS" % Engine.get_frames_per_second()
 
 
 func update_princess(move: Vector2,dt: float):

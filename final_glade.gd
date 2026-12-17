@@ -74,6 +74,7 @@ func replaces_tree(x: float,z: float) -> bool:
 func setup(falls, world, firs: Array, trunk: Mesh):
 	rng.seed = 122407
 	foliage = firs[0].surface_get_material(0).duplicate()
+	foliage.set_shader_parameter("camera_fade",true)
 	var crowns = [[],[],[]]
 	var stems = []
 	# Stagger the trunks. The low skirts stop outside the walking corridor.
