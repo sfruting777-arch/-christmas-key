@@ -28,9 +28,9 @@ func setup(w):
  if model == null:
   return
  add_child(model)
- model.scale = Vector3.ONE * .70
- # The source model is centred on its torso and faces +X.
- model.position.y = .3498
+ model.scale = Vector3.ONE * (.70 / 1.9)
+ # Meshy model has its hooves at the origin and faces +X.
+ model.position.y = 0.0
  var animations = model.find_children('*','AnimationPlayer',true,false)
  if not animations.is_empty():
   player = animations[0]
@@ -42,7 +42,7 @@ func setup(w):
  var skeletons = model.find_children('*','Skeleton3D',true,false)
  if not skeletons.is_empty():
   skeleton = skeletons[0]
-  head_index = skeleton.find_bone('Head')
+  head_index = skeleton.find_bone('Bone_015')
   if head_index >= 0:
    head_neutral = skeleton.get_bone_rest(head_index).basis.get_rotation_quaternion()
   for i in skeleton.get_bone_count():
@@ -52,13 +52,10 @@ func setup(w):
   mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
  route = PackedVector3Array([
   w.point(-7.7,-14.0),
-  w.point(-8.35,-14.05),
-  w.point(-9.0,-14.15),
-  w.point(-9.65,-14.28),
-  w.point(-10.5,-14.12),
-  w.point(-11.5,-14.04),
-  w.point(-12.5,-14.06),
-  w.point(-13.5,-14.10)
+  w.point(-8.0,-17.0),
+  w.point(-9.0,-19.0),
+  w.point(-10.0,-21.0),
+  w.point(-11.4,-22.5)
  ])
  position = route[0]
  var dir = route[1]-route[0]
