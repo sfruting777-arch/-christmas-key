@@ -5,8 +5,8 @@ var clock := 0.0
 
 func setup(world):
  name = 'SleepyBearDen'
- position = Vector3(7.5,world.height_at(7.5,12.2),12.2)
- rotation.y = -.48
+ position = Vector3(7.5,world.height_at(7.5,16.2),16.2)
+ rotation.y = PI - .15
  var snow = StandardMaterial3D.new()
  snow.albedo_color = Color('e6f0fa')
  snow.roughness = 1.0
@@ -27,17 +27,44 @@ func setup(world):
   var ob = Vector3(2.25*cos(b),2.05*sin(b),.30)
   var ia = Vector3(1.12*cos(a),1.32*sin(a),.30)
   var ib = Vector3(1.12*cos(b),1.32*sin(b),.30)
-  var ra = Vector3(2.0*cos(a),1.75*sin(a),-2.75)
-  var rb = Vector3(2.0*cos(b),1.75*sin(b),-2.75)
-  var ta = Vector3(1.12*cos(a),1.32*sin(a),-2.35)
-  var tb = Vector3(1.12*cos(b),1.32*sin(b),-2.35)
-  for p in [oa,ia,ob,ob,ia,ib, oa,ra,ob,ob,ra,rb, ia,ta,ib,ib,ta,tb]:
-   surface.add_vertex(p)
+  for p in [oa,ia,ob,ob,ia,ib]: surface.add_vertex(p)
+  # Rounded, tapered rear blends the den into the surrounding snow.
+  for row in 10:
+   var t0=float(row)/10.0
+   var t1=float(row+1)/10.0
+   var z0=lerpf(.30,-3.6,t0)
+   var z1=lerpf(.30,-3.6,t1)
+   var r0=pow(maxf(.025,1.0-t0*t0),.5)
+   var r1=pow(maxf(.025,1.0-t1*t1),.5)
+   var w0=1.0+.035*sin(a*5.0+t0*6.0)
+   var w1=1.0+.035*sin(b*5.0+t1*6.0)
+   var p0=Vector3(2.25*cos(a)*r0*w0,2.05*sin(a)*r0*w0,z0)
+   var p1=Vector3(2.25*cos(b)*r0*w1,2.05*sin(b)*r0*w1,z0)
+   var p2=Vector3(2.25*cos(a)*r1*w0,2.05*sin(a)*r1*w0,z1)
+   var p3=Vector3(2.25*cos(b)*r1*w1,2.05*sin(b)*r1*w1,z1)
+   for p in [p0,p2,p1,p1,p2,p3]: surface.add_vertex(p)
  surface.generate_normals()
  var shell = MeshInstance3D.new()
  shell.mesh = surface.commit()
  shell.material_override = snow
  add_child(shell)
+ # Muted inner tunnel gives depth while keeping the entrance open.
+ inside.cull_mode = BaseMaterial3D.CULL_DISABLED
+ var tunnel_tool = SurfaceTool.new()
+ tunnel_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+ tunnel_tool.set_material(inside)
+ for i in segments:
+  var a=PI*float(i)/segments
+  var b=PI*float(i+1)/segments
+  var p0=Vector3(1.12*cos(a),1.32*sin(a),.27)
+  var p1=Vector3(1.12*cos(b),1.32*sin(b),.27)
+  var p2=Vector3(1.12*cos(a),1.32*sin(a),-2.4)
+  var p3=Vector3(1.12*cos(b),1.32*sin(b),-2.4)
+  for p in [p0,p1,p2,p1,p3,p2]: tunnel_tool.add_vertex(p)
+ tunnel_tool.generate_normals()
+ var tunnel=MeshInstance3D.new()
+ tunnel.mesh=tunnel_tool.commit()
+ add_child(tunnel)
  # Back wall closes the tunnel without leaving a floating black disc.
  var back = MeshInstance3D.new()
  var backmesh = SphereMesh.new()
