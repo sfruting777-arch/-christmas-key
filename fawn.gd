@@ -37,7 +37,7 @@ func setup(w):
   if player.has_animation('Walk'):
    player.get_animation('Walk').loop_mode = Animation.LOOP_LINEAR
    player.play('Walk')
-   player.speed_scale = .70
+   player.speed_scale = 1.20
    player.pause()
  var skeletons = model.find_children('*','Skeleton3D',true,false)
  if not skeletons.is_empty():
@@ -52,9 +52,9 @@ func setup(w):
   mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
  route = PackedVector3Array([
   w.point(-7.7,-14.0),
-  w.point(-8.0,-17.0),
-  w.point(-9.0,-19.0),
-  w.point(-10.0,-21.0),
+  w.point(-8.8,-17.0),
+  w.point(-9.8,-19.0),
+  w.point(-10.8,-21.0),
   w.point(-11.4,-22.5)
  ])
  position = route[0]
