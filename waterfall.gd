@@ -87,7 +87,7 @@ func arrive():
 	bear_den.setup(self)
 	bullfinch = preload("res://bullfinch.gd").new()
 	add_child(bullfinch)
-	if not bullfinch.setup(bear_den):
+	if not bullfinch.setup(bear_den,world.princess):
 		bullfinch.queue_free()
 		bullfinch = null
 	resources.clear()

@@ -13,8 +13,10 @@ var wing_rest = {}
 var flight_points = PackedVector3Array()
 var perch: Vector3
 var perch_heading: float
+var princess: Node3D
 
-func setup(den: Node3D):
+func setup(den: Node3D, player: Node3D):
+ princess = player
  name = 'Bullfinch'
  var doc = GLTFDocument.new()
  var state = GLTFState.new()
@@ -49,8 +51,8 @@ func setup(den: Node3D):
   Vector3(3.1,4.5,6.7),Vector3(8.0,3.8,9.7),perch
  ])
  position = perch
- var towards_waterfall = Vector3(1.35,0,-4.7)-perch
- perch_heading = atan2(towards_waterfall.x,towards_waterfall.z)
+ var toward = Vector3(1.35,0,-4.7)-perch
+ perch_heading = atan2(toward.x,toward.z) + PI
  rotation.y = perch_heading
  animate_wings(1.0,0.0)
  return true
@@ -60,6 +62,7 @@ func advance(dt: float):
  age = fposmod(age+dt,REST_TIME+FLIGHT_TIME)
  if age < REST_TIME:
   position = perch
+  update_perch_heading()
   rotation.y = lerp_angle(rotation.y,perch_heading,1.0-exp(-4.0*dt))
   animate_wings(1.0,.08*sin(age*1.8))
   return
@@ -78,11 +81,20 @@ func advance(dt: float):
  position = next_position
  var flap = sin((age-REST_TIME)*12.0)
  var landing = smoothstep(.88,.985,t)
- rotation.y = lerp_angle(rotation.y,perch_heading,landing*(1.0-exp(-5.0*dt)))
+ if landing > 0.0:
+  update_perch_heading()
+  rotation.y = lerp_angle(rotation.y,perch_heading,landing*(1.0-exp(-5.0*dt)))
  var takeoff = 1.0-smoothstep(.0,.065,t)
  var folded = maxf(landing,takeoff)
  animate_wings(folded,flap)
  bird.rotation.z = .07*sin(age*2.5)*(1.0-folded)
+
+func update_perch_heading():
+ if not is_instance_valid(princess): return
+ var target = get_parent().to_local(princess.global_position)-position
+ if Vector2(target.x,target.z).length_squared() < .001: return
+ # The bird mesh's front faces its local -Z axis.
+ perch_heading = atan2(target.x,target.z)+PI
 
 func animate_wings(folded: float, flap: float):
  if not skeleton: return
