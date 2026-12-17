@@ -22,6 +22,7 @@ func setup(w, firs: Array, trunk: Mesh, snow: Material):
  eye_start = Transform3D(Basis.IDENTITY,p).looking_at(target,Vector3.UP)
  last_eye = p
  make_path(snow)
+ lift_mouse_to_trail()
  make_trees(firs,trunk)
  make_foreground()
 
@@ -51,6 +52,20 @@ func make_path(snow: Material):
  n.mesh=s.commit()
  n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  add_child(n)
+
+func lift_mouse_to_trail():
+ # The temporary trail sits above the original snow; place the waiting mouse
+ # on its actual triangles instead of the old analytical ground height.
+ var mouse = world.encounter.mouse
+ if not mouse: return
+ var trail = get_node_or_null('NarrowSnowTrail')
+ if not trail or not trail.mesh: return
+ var top = mouse.position.y
+ var faces = trail.mesh.get_faces()
+ for i in range(0,faces.size(),3):
+  var hit = Geometry3D.ray_intersects_triangle(mouse.position+Vector3.UP*5.0,Vector3.DOWN,faces[i],faces[i+1],faces[i+2])
+  if hit != null: top=maxf(top,hit.y)
+ mouse.position.y=top+.035
 
 func make_trees(firs: Array,trunk: Mesh):
  var crowns=[[],[],[]]
