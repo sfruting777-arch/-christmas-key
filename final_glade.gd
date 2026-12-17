@@ -202,7 +202,7 @@ func update_view(world):
 	if is_equal_approx(meadow,daylight_blend):
 		return
 	daylight_blend = meadow
-	world.sun.light_energy = lerpf(1.4,.49,meadow)
+	world.sun.light_energy = lerpf(1.12,.49,meadow)
 	world.cam.environment.fog_depth_begin = lerpf(12.,19.,meadow)
 
 func advance(dt: float,player: Vector3):

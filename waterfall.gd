@@ -105,7 +105,7 @@ func arrive():
 			Vector2(8.8,5.05),Vector2(-8.54,4.34),Vector2(-5.48,13.16),Vector2(3.24,13.83)]:
 		berries.rowan(world.point(p.x,p.y))
 	berries.commit_to(world)
-	world.sun.rotation_degrees = Vector3(-24,-73,0)
+	world.sun.rotation_degrees = Vector3(-32,-85,0)
 	world.cam.environment.fog_depth_begin = 12.0
 	world.cam.environment.fog_depth_end = 53.0
 	world.cam.environment.fog_light_color = Color("a9bfdc")
