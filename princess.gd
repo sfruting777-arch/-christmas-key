@@ -88,7 +88,7 @@ func update_breath(dt: float):
 	breath.advance(dt,not walking,mouth,axis)
 
 func reduce_arm_swing():
-	# Reduce angular offsets relative to the standing pose by an additional 20% from the current 15% reduction.
+	# Reduce angular offsets relative to the standing pose by an additional 20% from the previous amplitude.
 	var walk = animation_player.get_animation("Walking")
 	var idle = animation_player.get_animation("Idle")
 	for track in walk.get_track_count():
@@ -104,7 +104,7 @@ func reduce_arm_swing():
 		var neutral: Quaternion = idle.track_get_key_value(idle_track,0)
 		for key in walk.track_get_key_count(track):
 			var q: Quaternion = walk.track_get_key_value(track,key)
-			walk.track_set_key_value(track,key,neutral.slerp(q,0.85 * 0.80).normalized())
+			walk.track_set_key_value(track,key,neutral.slerp(q,0.85 * 0.80 * 0.80).normalized())
 
 func reduce_side_sway():
 	# Preserve the stride, pelvis height, and forward/back motion.
