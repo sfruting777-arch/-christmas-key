@@ -477,7 +477,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   77      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   78      %d FPS" % Engine.get_frames_per_second()
 
 
 func update_princess(move: Vector2,dt: float):
@@ -558,17 +558,20 @@ func update_princess_camera(dt: float):
 	for obstacle in player_obstacles:
 		if Vector2(camera_target.x-obstacle.x,camera_target.z-obstacle.z).length_squared()<25.0:
 			nearby_obstacles.append(obstacle)
+	var in_glade = falls.entered and falls.glade.opened and camera_target.x < -5.
+	if in_glade:
+		distance = falls.glade.camera_distance(camera_target,basis.z,distance,nearby_obstacles)
 	for i in range(1,17):
 		var t = i/16.0
 		var q = camera_target+offset*t
 		var blocked = q.y<ground(q.x,q.z)+0.24
-		if not blocked:
+		if not blocked and not in_glade:
 			for obstacle in nearby_obstacles:
 				if Vector2(q.x-obstacle.x,q.z-obstacle.z).length_squared()<0.33*0.33:
 					blocked = true
 					break
 		if blocked:
-			distance = maxf(0.95,(t-0.08)*CAMERA_DISTANCE)
+			distance = minf(distance,maxf(0.95,(t-0.08)*CAMERA_DISTANCE))
 			break
 	cam.position = camera_target+basis.z*distance
 	cam.position.y = maxf(cam.position.y,ground(cam.position.x,cam.position.z)+0.25)
@@ -578,6 +581,8 @@ func update_princess_camera(dt: float):
 		var lift = smoothstep(-.83,-.28,orbit_pitch)*1.34
 		aim.y += lift*distance/CAMERA_DISTANCE
 	cam.look_at(aim,Vector3.UP)
+	if falls.entered and falls.glade.opened:
+		falls.glade.update_view(self)
 
 func lanterns():
 	var model_cache = {}
@@ -598,6 +603,9 @@ const SHOW_GRAND_TREE = false
 
 var festive_bulbs: StandardMaterial3D
 var festive_halo: StandardMaterial3D
+# Keep the mesh resources for the final fir when the first forest retires.
+var festive_branches: ArrayMesh
+var festive_star: ArrayMesh
 
 func holiday_tree(trunks,size=1.0):
 	var first_part = get_child_count()
@@ -610,6 +618,7 @@ func holiday_tree(trunks,size=1.0):
 	trunks.append(Transform3D(crowns[0].basis,base_pos+Vector3.UP*3.85*stretch.y))
 	tips.clear()
 	var branches = fir(true)
+	festive_branches = branches
 	var hook = base_pos + Vector3(0.23,2.60,1.12)
 	if size<0.5:
 		# Stagger the inner boughs without duplicating the lights or consuming forest RNG.
@@ -698,6 +707,7 @@ func holiday_tree(trunks,size=1.0):
 		for side in [-1,1]:
 			triangle(star,a,b,Vector3.BACK*0.29*side,Color("ffcc58") if j%2 else Color("fff4ae"))
 	var top = finish(star)
+	festive_star = top
 	var shine = top.surface_get_material(0)
 	shine.emission_enabled = true
 	shine.emission = Color("ffb637")

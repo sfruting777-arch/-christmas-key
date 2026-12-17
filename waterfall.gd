@@ -90,12 +90,15 @@ func arrive():
 	if not bullfinch.setup(bear_den,world.princess):
 		bullfinch.queue_free()
 		bullfinch = null
+	world.feature_obstacles.clear()
+	glade.name = "ChristmasGlade"
+	add_child(glade)
+	glade.setup(self,world,resources[0],resources[1])
 	resources.clear()
 	world.player_obstacles = trunks
-	world.feature_obstacles.clear()
 	var berries = preload("res://woodland.gd").new()
 	for p in [Vector2(-4.92,9.31),Vector2(3.64,8.49),Vector2(4.22,8.66),
-			Vector2(8.8,5.05),Vector2(-8.54,4.65),Vector2(-5.48,13.16),Vector2(3.24,13.83)]:
+			Vector2(8.8,5.05),Vector2(-8.54,4.34),Vector2(-5.48,13.16),Vector2(3.24,13.83)]:
 		berries.rowan(world.point(p.x,p.y))
 	berries.commit_to(world)
 	world.sun.rotation_degrees = Vector3(-24,-73,0)
@@ -205,6 +208,10 @@ func return_key():
 	# A tap can interrupt a step. End at the settled follow position instead
 	# of restoring the trailing camera and letting it slide after the shot.
 	pickup_from = world.cam.transform
+	# Finish the existing pickup shot looking through the parted boughs.
+	# The free orbit remains entirely player-controlled after this shot.
+	world.orbit_yaw = glade.approach_yaw(world.princess.position)
+	world.orbit_pitch = -.31
 	world.update_princess_camera(0.)
 	follow = world.cam.transform
 	world.cam.transform = pickup_from
@@ -301,6 +308,8 @@ func water_sound() -> AudioStreamWAV:
 	return clip
 
 func advance_life(dt: float):
+	if recovered and not locked:
+		glade.advance(dt,world.princess.position)
 	if bullfinch != null:
 		bullfinch.advance(dt)
 	if bear_den != null:

@@ -8,6 +8,7 @@ var rng = RandomNumberGenerator.new()
 var powder: Texture2D
 var lake: ShaderMaterial
 var trunks: Array[Vector3] = []
+var glade
 
 # Each set of parametric surfaces shares one indexed mesh and one material.
 class Grid:
@@ -48,6 +49,7 @@ func material(source: Shader) -> ShaderMaterial:
 
 func build(firs: Array, trunk: Mesh, snow: ShaderMaterial):
 	rng.seed = 76122
+	glade = preload("res://final_glade.gd").new()
 	powder = snow.get_shader_parameter("powder")
 	basin(snow)
 	escarpment()
@@ -73,28 +75,36 @@ func height_at(x: float,z: float) -> float:
 	var elevation = lerpf(-.44,snow,shore_level)+.82*trail+bank*(1.8+.8*sin(x+z*.47)) + ridge*(6.0+1.8*cos(.32*x+.21*z))
 	# Level the snow under the den so the terrain does not cut through its floor.
 	var den_distance = Vector2(x-11.50,z-12.48).length()
-	return lerpf(.5831,elevation,smoothstep(2.9,4.2,den_distance))
+	return glade.terrain(x,z,lerpf(.5831,elevation,smoothstep(2.9,4.2,den_distance)))
 
 func limit_walk(p: Vector3) -> Vector3:
-	p.x = clampf(p.x,-10.4,11.9)
+	var requested = p
+	p.x = clampf(p.x,glade.shore_edge(p.z),11.9)
 	# The side coves end at different shelves of rock.
 	p.z = clampf(p.z,3.85 if p.x<POOL.x else 5.18,17.0)
+	p = glade.constrain(requested,p)
 	var delta = (Vector2(p.x,p.z)-POOL)/RADII
 	if delta.length_squared()<1.155*1.155:
 		var edge = POOL+delta.normalized()*RADII*1.155
 		p.x = edge.x
 		p.z = edge.y
+	if not glade.opened and p.x < glade.GATE_X and p.z < 8.3:
+		# At the closed gate, follow the bank instead of being pushed
+		# through the boughs by the elliptical lake boundary.
+		p.x = glade.GATE_X
+		p.z = POOL.y+RADII.y*sqrt(1.155*1.155-pow((p.x-POOL.x)/RADII.x,2))
 	return p
 
 func basin(snow: Material):
 	# Match the old half-metre triangulation for the projected shoe prints.
 	var terrain = Grid.new()
-	terrain.begin(144)
+	terrain.begin(156)
 	for j in 145:
-		for i in 145:
-			var x = float(i-72)*.5
+		for i in 157:
+			var x = float(i-84)*.5
 			var z = float(j-72)*.5
-			terrain.put(Vector3(x,height_at(x,z),z),Vector2.ZERO,j,i)
+			terrain.put(Vector3(x,height_at(x,z),z),glade.snow_uv(x,z),j,i)
+	snow.set_shader_parameter("glade_trail",true)
 	terrain.finish(self,"SnowBank",snow,true)
 	var water = MeshInstance3D.new()
 	water.name = "GlacialPool"
@@ -304,7 +314,11 @@ func forest(firs: Array, trunk: Mesh):
 		elif spec.z<0 and absf(spec.x)<10:
 			p.y = 1.1
 		var b = Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*spec.y)
-		crowns[rng.randi_range(0,2)].append(Transform3D(b,p))
+		var variant = rng.randi_range(0,2)
+		# Consume the original draws so the opposite shore stays identical.
+		if glade.replaces_tree(spec.x,spec.z):
+			continue
+		crowns[variant].append(Transform3D(b,p))
 		stems.append(Transform3D(b,p+b.y*3.85))
 		trunks.append(p)
 	for k in firs.size():
@@ -323,6 +337,7 @@ func batch(mesh: Mesh,poses: Array,shadow := true):
 	if not shadow:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
+	return node
 
 func spray():
 	var wisps = QuadMesh.new()

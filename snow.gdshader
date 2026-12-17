@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D powder : repeat_enable, filter_linear_mipmap;
+uniform bool glade_trail = false;
 varying vec3 pos;
 void vertex(){ pos = (MODEL_MATRIX*vec4(VERTEX,1.0)).xyz; }
 
@@ -25,6 +26,12 @@ void fragment(){
  float edge = d-width_m+0.09*sin(1.6*p.x+z)+0.42*drift+0.14*crust;
  float path = (1.0-smoothstep(-0.55,0.50,edge))*clearing;
  float ridge = (1.0-smoothstep(0.0,0.57,abs(edge-0.36)))*clearing;
+ // Only the waterfall mesh carries the new packed lane in its UVs.
+ if (glade_trail && p.x < -4.7) {
+  float bank = UV.x+0.32*drift+0.12*crust;
+  path = (1.0-smoothstep(-0.47,0.32,bank))*UV.y;
+  ridge = (1.0-smoothstep(0.0,0.55,abs(bank-0.16)))*UV.y;
+ }
  vec3 snow = mix(vec3(0.86,0.90,0.96),vec3(0.73,0.79,0.87),path);
  snow += 0.10*drift+0.085*crust+0.022*dust+0.034*ridge;
  ALBEDO = clamp(snow,vec3(0.0),vec3(1.0));

@@ -1,6 +1,9 @@
 shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D needles_map : source_color, filter_linear_mipmap, repeat_disable;
+// Only the glade material enables this. Leave the orbit clear when a
+// branch passes between the camera and the princess in the narrow lane.
+uniform float clear_depth = 0.0;
 varying float tree_tone;
 void vertex(){
  vec3 origin = MODEL_MATRIX[3].xyz;
@@ -17,7 +20,7 @@ void fragment(){
  float snow_mask=smoothstep(0.42,0.76,dot(spruce.rgb,vec3(0.2126,0.7152,0.0722)));
  vec3 tint=mix(vec3(0.90,0.97,0.95),vec3(1.03,1.01,0.94),tree_tone);
  ALBEDO = spruce.rgb*COLOR.rgb*mix(tint,vec3(1.0),snow_mask);
- ALPHA = spruce.a;
+ ALPHA = spruce.a * smoothstep(clear_depth - 0.32, clear_depth, -VERTEX.z);
  ALPHA_SCISSOR_THRESHOLD = 0.38;
  ROUGHNESS = 0.94;
 }
