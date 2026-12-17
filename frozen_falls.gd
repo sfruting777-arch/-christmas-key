@@ -70,7 +70,10 @@ func height_at(x: float,z: float) -> float:
 	var trail = smoothstep(7.0,19.0,z)
 	var bank = smoothstep(10.4,17.0,absf(x)) + smoothstep(17.0,23.5,z)
 	var ridge = smoothstep(20.0,31.0,maxf(absf(x),absf(z)))
-	return lerpf(-.44,snow,shore_level)+.82*trail+bank*(1.8+.8*sin(x+z*.47)) + ridge*(6.0+1.8*cos(.32*x+.21*z))
+	var elevation = lerpf(-.44,snow,shore_level)+.82*trail+bank*(1.8+.8*sin(x+z*.47)) + ridge*(6.0+1.8*cos(.32*x+.21*z))
+	# Level the snow under the den so the terrain does not cut through its floor.
+	var den_distance = Vector2(x-11.50,z-12.48).length()
+	return lerpf(.5831,elevation,smoothstep(2.9,4.2,den_distance))
 
 func limit_walk(p: Vector3) -> Vector3:
 	p.x = clampf(p.x,-10.4,11.9)

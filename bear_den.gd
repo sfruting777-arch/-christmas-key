@@ -5,15 +5,8 @@ var clock := 0.0
 
 func setup(world):
  name = 'SleepyBearDen'
- position = Vector3(7.5,world.height_at(7.5,16.2),16.2)
- rotation.y = PI - .15
- # Restore the temporary placement selected on this device, if any.
- var placement = ConfigFile.new()
- if placement.load('user://bear_den_placement.cfg') == OK:
-  var x = float(placement.get_value('den','x',position.x))
-  var z = float(placement.get_value('den','z',position.z))
-  position = Vector3(x,world.height_at(x,z),z)
-  rotation.y = float(placement.get_value('den','yaw',rotation.y))
+ position = Vector3(11.50,world.height_at(11.50,12.48),12.48)
+ rotation.y = -1.56
  var snow = StandardMaterial3D.new()
  snow.albedo_color = Color('e6f0fa')
  snow.roughness = 1.0
@@ -30,8 +23,8 @@ func setup(world):
  for i in segments:
   var a = PI*float(i)/segments
   var b = PI*float(i+1)/segments
-  var oa = Vector3(2.25*cos(a),2.05*sin(a),.30)
-  var ob = Vector3(2.25*cos(b),2.05*sin(b),.30)
+  var oa = Vector3(2.25*cos(a)*(1.0+.035*sin(a*5.0)),2.05*sin(a)*(1.0+.035*sin(a*5.0)),.30)
+  var ob = Vector3(2.25*cos(b)*(1.0+.035*sin(b*5.0)),2.05*sin(b)*(1.0+.035*sin(b*5.0)),.30)
   var ia = Vector3(1.12*cos(a),1.32*sin(a),.30)
   var ib = Vector3(1.12*cos(b),1.32*sin(b),.30)
   for p in [oa,ia,ob,ob,ia,ib]: surface.add_vertex(p)
@@ -43,12 +36,14 @@ func setup(world):
    var z1=lerpf(.30,-3.6,t1)
    var r0=pow(maxf(.025,1.0-t0*t0),.5)
    var r1=pow(maxf(.025,1.0-t1*t1),.5)
-   var w0=1.0+.035*sin(a*5.0+t0*6.0)
-   var w1=1.0+.035*sin(b*5.0+t1*6.0)
-   var p0=Vector3(2.25*cos(a)*r0*w0,2.05*sin(a)*r0*w0,z0)
-   var p1=Vector3(2.25*cos(b)*r0*w1,2.05*sin(b)*r0*w1,z0)
-   var p2=Vector3(2.25*cos(a)*r1*w0,2.05*sin(a)*r1*w0,z1)
-   var p3=Vector3(2.25*cos(b)*r1*w1,2.05*sin(b)*r1*w1,z1)
+   var w00=1.0+.035*sin(a*5.0+t0*6.0)
+   var w10=1.0+.035*sin(b*5.0+t0*6.0)
+   var w01=1.0+.035*sin(a*5.0+t1*6.0)
+   var w11=1.0+.035*sin(b*5.0+t1*6.0)
+   var p0=Vector3(2.25*cos(a)*r0*w00,2.05*sin(a)*r0*w00,z0)
+   var p1=Vector3(2.25*cos(b)*r0*w10,2.05*sin(b)*r0*w10,z0)
+   var p2=Vector3(2.25*cos(a)*r1*w01,2.05*sin(a)*r1*w01,z1)
+   var p3=Vector3(2.25*cos(b)*r1*w11,2.05*sin(b)*r1*w11,z1)
    for p in [p0,p2,p1,p1,p2,p3]: surface.add_vertex(p)
  surface.generate_normals()
  var shell = MeshInstance3D.new()
@@ -114,9 +109,9 @@ func setup(world):
  bear = doc.generate_scene(state,30,false,false)
  if not bear: return false
  add_child(bear)
- bear.scale = Vector3.ONE*.46
+ bear.scale = Vector3.ONE*.529
  # Original model's front points along +Z; its bottom is at y=-1.
- bear.position = Vector3(0,.46,-1.45)
+ bear.position = Vector3(0,.529,-1.45)
  return true
 
 func advance(dt: float):
@@ -127,5 +122,5 @@ func advance(dt: float):
  elif clock < 6.0: out = 1.0
  elif clock < 7.0: out = 1.0-smoothstep(6.0,7.0,clock)
  bear.position.z = lerpf(-2.35,-.56,out)
- bear.position.y = .46 + .015*sin(clock*2.1)*out
+ bear.position.y = .529 + .015*sin(clock*2.1)*out
  bear.rotation.z = .016*sin(clock*1.3)*out
