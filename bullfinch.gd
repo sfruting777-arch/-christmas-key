@@ -14,6 +14,8 @@ var flight_points = PackedVector3Array()
 var perch: Vector3
 var perch_heading: float
 var princess: Node3D
+var preview_angle_active = false
+var preview_angle_deg = 0.0
 
 func setup(den: Node3D, player: Node3D):
  princess = player
@@ -59,6 +61,12 @@ func setup(den: Node3D, player: Node3D):
 
 func advance(dt: float):
  if not bird: return
+ if preview_angle_active:
+  position = perch
+  rotation.y = deg_to_rad(preview_angle_deg)
+  bird.rotation.z = 0.0
+  animate_wings(1.0,0.0)
+  return
  age = fposmod(age+dt,REST_TIME+FLIGHT_TIME)
  if age < REST_TIME:
   position = perch
@@ -88,6 +96,14 @@ func advance(dt: float):
  var folded = maxf(landing,takeoff)
  animate_wings(folded,flap)
  bird.rotation.z = .07*sin(age*2.5)*(1.0-folded)
+
+func preview_perch_angle(degrees: float):
+ preview_angle_active = true
+ preview_angle_deg = degrees
+ position = perch
+ rotation.y = deg_to_rad(degrees)
+ bird.rotation.z = 0.0
+ animate_wings(1.0,0.0)
 
 func update_perch_heading():
  if not is_instance_valid(princess): return
