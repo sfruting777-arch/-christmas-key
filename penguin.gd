@@ -37,7 +37,6 @@ var splash: CPUParticles3D
 var ring: MeshInstance3D
 var ring_material: StandardMaterial3D
 var splash_age = 10.0
-var wake: MeshInstance3D
 var events = []
 
 func setup():
@@ -92,12 +91,6 @@ func advance(dt: float):
   animate_face(.15)
   return
  clock += dt
- if wake:
-  wake.visible = stage==2 and clock>=1.5
-  if wake.visible:
-   wake.global_position = Vector3(position.x,.035,position.z)
-   var size = 1.2+.14*sin(age*4.0)
-   wake.scale = Vector3(size,1.0,size*.73)
  match stage:
   0:
    animate_face(.16)
@@ -145,7 +138,6 @@ func advance(dt: float):
       dive_amount=sin(PI*(u-window.x)/(window.y-window.x))
     position.y=lerpf(-.65,-.20,smoothstep(0.0,.35,swim_clock))+.025*sin(age*6.0)-.7*dive_amount
     model.visible=dive_amount<.84
-    if wake: wake.visible=model.visible
     model.rotation.x=.25+.10*dive_amount
     var tangent=(p2-p1).normalized()
     rotation.y=lerp_angle(rotation.y,atan2(tangent.x,tangent.z),1.0-exp(-5.0*dt))
@@ -260,16 +252,6 @@ func build_splash():
  ring.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  add_child(ring)
  ring.hide()
- wake = MeshInstance3D.new()
- wake.name = 'SwimRipple'
- wake.top_level = true
- wake.mesh = mesh.duplicate()
- var wake_material = ring_material.duplicate()
- wake_material.albedo_color = Color(.65,.91,1.0,.28)
- wake.mesh.material = wake_material
- wake.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
- add_child(wake)
- wake.hide()
 
 func trigger_splash(p: Vector3):
  splash.global_position=Vector3(p.x,.08,p.z)
