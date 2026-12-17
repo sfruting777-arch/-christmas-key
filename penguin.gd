@@ -8,7 +8,7 @@ const LEDGES = [
  Vector3(-3.0,2.6482,-3.0),Vector3(-3.5,3.7395,-3.5),Vector3(-4.0,4.5669,-4.0),
  Vector3(-3.5,5.8079,-4.5),Vector3(-3.5,6.5857,-5.0),Vector3(-3.0,7.7160,-5.5),
  Vector3(-2.5,8.4473,-6.0),Vector3(-2.0,8.9380,-6.5),Vector3(-1.5,9.5806,-7.0),
- Vector3(-.3,10.4240,-7.0)
+ Vector3(.0,10.40,-6.5)
 ]
 const DIVE_TIME = 2.32
 const SWIM_TIME = 9.0
@@ -146,7 +146,7 @@ func advance(dt: float):
     position.y=lerpf(-.65,-.20,smoothstep(0.0,.35,swim_clock))+.025*sin(age*6.0)-.7*dive_amount
     model.visible=dive_amount<.84
     if wake: wake.visible=model.visible
-    model.rotation.x=.65+.16*dive_amount
+    model.rotation.x=.25+.10*dive_amount
     var tangent=(p2-p1).normalized()
     rotation.y=lerp_angle(rotation.y,atan2(tangent.x,tangent.z),1.0-exp(-5.0*dt))
     model.rotation.z=.08*sin(age*5.0)
