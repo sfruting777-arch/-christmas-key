@@ -5,7 +5,7 @@ var clock := 0.0
 
 func setup(world):
  name = 'SleepyBearDen'
- position = Vector3(10.5,world.height_at(10.5,9.2),9.2)
+ position = Vector3(7.5,world.height_at(7.5,12.2),12.2)
  rotation.y = -.48
  var snow = StandardMaterial3D.new()
  snow.albedo_color = Color('e6f0fa')
@@ -14,50 +14,39 @@ func setup(world):
  var inside = StandardMaterial3D.new()
  inside.albedo_color = Color('343631')
  inside.roughness = 1.0
- # A deep snow mound around a real open entrance.
- for part in [
-  [Vector3(-1.53,.35,-.9),Vector3(1.15,1.02,1.90)],
-  [Vector3(1.53,.35,-.9),Vector3(1.15,1.02,1.90)],
-  [Vector3(0,1.45,-1.12),Vector3(2.15,.62,1.65)],
-  [Vector3(0,.65,-2.7),Vector3(2.0,1.22,.85)]
- ]:
-  var drift = MeshInstance3D.new()
-  var lump = SphereMesh.new()
-  lump.radius = 1.0
-  lump.height = 2.0
-  lump.radial_segments = 24
-  lump.rings = 12
-  drift.mesh = lump
-  drift.material_override = snow
-  drift.position = part[0]
-  drift.scale = part[1]
-  add_child(drift)
- # Curved hollow arch: the entrance stays open towards the viewer.
+ # Solid snow mound around an open arched tunnel. The arch is built as
+ # a ring, so the snow never covers the bear at the entrance.
  var surface = SurfaceTool.new()
  surface.begin(Mesh.PRIMITIVE_TRIANGLES)
  surface.set_material(snow)
- var n = 32
- for i in n:
-  var a = PI*float(i)/n
-  var b = PI*float(i+1)/n
-  var p0 = Vector3(1.35*cos(a),1.44*sin(a),.35)
-  var p1 = Vector3(1.35*cos(b),1.44*sin(b),.35)
-  var p2 = Vector3(1.65*cos(a),1.72*sin(a),-2.3)
-  var p3 = Vector3(1.65*cos(b),1.72*sin(b),-2.3)
-  for p in [p0,p2,p1,p1,p2,p3]: surface.add_vertex(p)
+ var segments = 36
+ for i in segments:
+  var a = PI*float(i)/segments
+  var b = PI*float(i+1)/segments
+  var oa = Vector3(2.25*cos(a),2.05*sin(a),.30)
+  var ob = Vector3(2.25*cos(b),2.05*sin(b),.30)
+  var ia = Vector3(1.12*cos(a),1.32*sin(a),.30)
+  var ib = Vector3(1.12*cos(b),1.32*sin(b),.30)
+  var ra = Vector3(2.0*cos(a),1.75*sin(a),-2.75)
+  var rb = Vector3(2.0*cos(b),1.75*sin(b),-2.75)
+  var ta = Vector3(1.12*cos(a),1.32*sin(a),-2.35)
+  var tb = Vector3(1.12*cos(b),1.32*sin(b),-2.35)
+  for p in [oa,ia,ob,ob,ia,ib, oa,ra,ob,ob,ra,rb, ia,ta,ib,ib,ta,tb]:
+   surface.add_vertex(p)
  surface.generate_normals()
  var shell = MeshInstance3D.new()
  shell.mesh = surface.commit()
  shell.material_override = snow
  add_child(shell)
+ # Back wall closes the tunnel without leaving a floating black disc.
  var back = MeshInstance3D.new()
  var backmesh = SphereMesh.new()
- backmesh.radius = .82
- backmesh.height = 1.64
+ backmesh.radius = 1.0
+ backmesh.height = 2.0
  back.mesh = backmesh
  back.material_override = inside
- back.scale = Vector3(1.30,1.28,.16)
- back.position = Vector3(0,.42,-2.33)
+ back.scale = Vector3(1.12,1.15,.12)
+ back.position = Vector3(0,.32,-2.60)
  add_child(back)
  var haymat = StandardMaterial3D.new()
  haymat.albedo_color = Color('ac9361')
