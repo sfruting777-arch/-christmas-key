@@ -4,6 +4,9 @@ var cam = Camera3D.new()
 var sun = DirectionalLight3D.new()
 var hud = Control.new()
 var fps = Label.new()
+# Temporary testing control. 100% remains the original 1.1316 m/s.
+var speed_multiplier = 1.0
+var speed_panel
 var stick = Vector2.ZERO
 var base = Vector2.ZERO
 var left = -1
@@ -382,6 +385,9 @@ func _ready():
 	fps.add_theme_color_override("font_shadow_color",Color.BLACK)
 	fps.add_theme_font_size_override("font_size",22)
 	hud.draw.connect(draw_pad)
+	speed_panel = preload("res://speed_panel.gd").new()
+	hud.add_child(speed_panel)
+	speed_panel.setup(self)
 	if princess_ready:
 		encounter = preload("res://encounter.gd").new()
 		add_child(encounter)
@@ -397,6 +403,8 @@ func draw_pad():
 	hud.draw_circle(p+stick*62,30,Color(1,0.94,0.83,0.82))
 
 func _input(e):
+	if speed_panel != null and speed_panel.captures(e):
+		return
 	if encounter != null:
 		if falls.locked or encounter.active:
 			return
@@ -429,6 +437,8 @@ func _input(e):
 				cam.rotation.x = clamp(cam.rotation.x-e.relative.y*0.004,-1.2,1.2)
 
 func _process(dt):
+	if speed_panel != null:
+		speed_panel.visible = not falls.locked and not (encounter != null and encounter.active)
 	if not falls.entered:
 		powder_fall(dt)
 	var move = (stick+Input.get_vector("ui_left","ui_right","ui_up","ui_down")).limit_length()
@@ -465,13 +475,13 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   74      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   75      %d FPS" % Engine.get_frames_per_second()
 
 
 func update_princess(move: Vector2,dt: float):
 	var direction = Vector3(move.x,0,move.y).rotated(Vector3.UP,orbit_yaw)
 	var original = princess.position
-	var p = original+direction*princess.WALK_SPEED*dt
+	var p = original+direction*princess.WALK_SPEED*speed_multiplier*dt
 	p.x = clampf(p.x,-46.0,46.0)
 	p.z = clampf(p.z,-46.0,46.0)
 	# Slide around nearby trunks instead of stepping through their centers.

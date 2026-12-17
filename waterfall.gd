@@ -105,7 +105,8 @@ func arrive():
 	world.update_princess_camera(0.)
 	follow = world.cam.transform
 	var eye = Vector3(-2.9,2.57,10.7)
-	reveal_low = Transform3D(Basis.IDENTITY,eye).looking_at(Vector3(1.0,.05,3.2))
+	var ground_eye = Vector3(-2.9,1.08,10.7)
+	reveal_low = Transform3D(Basis.IDENTITY,ground_eye).looking_at(ground_eye+Vector3(.05,-.82,-.62))
 	reveal_high = Transform3D(Basis.IDENTITY,eye).looking_at(Vector3(1.14,8.35,-5.7))
 	wide = Transform3D(Basis.IDENTITY,eye).looking_at(Vector3(1.14,5.34,-5.7))
 	world.cam.transform = reveal_low
@@ -139,8 +140,8 @@ func advance(dt: float):
 			rush.volume_db = lerpf(-48.,-13.,smoothstep(0.,1.56,clock))
 			lake.set_shader_parameter("freeze",smoothstep(.36,4.1,clock))
 			# Discover the waterfall from the frozen shore up to the summit.
-			var rise = smoothstep(.65,4.45,clock)
-			var return_t = smoothstep(5.35,7.1,clock)
+			var rise = smoothstep(1.0,6.7,clock)
+			var return_t = smoothstep(7.5,9.2,clock)
 			world.cam.transform = reveal_low.interpolate_with(reveal_high,rise).interpolate_with(follow,return_t)
 			world.cam.fov = lerpf(58.,rest_fov,return_t)
 			if return_t>=1.0:

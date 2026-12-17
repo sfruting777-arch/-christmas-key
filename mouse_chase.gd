@@ -122,8 +122,8 @@ func advance(dt: float):
 	var forward_speed = player_step/maxf(dt,.001)
 	var target = minf(distances[distances.size()-1],current_progress+LEAD)
 	var move = 0.0
-	if on_path and distance<MAX_DISTANCE and speed>.045 and forward_speed>.035 and progress<target:
-		var pace = clampf(forward_speed+maxf(0.0,LEAD-gap)*1.8,.24,MAX_SPEED)
+	if on_path and distance<MAX_DISTANCE*maxf(1.0,world.speed_multiplier) and speed>.045 and forward_speed>.035 and progress<target:
+		var pace = clampf(forward_speed+maxf(0.0,LEAD-gap)*1.8,.24,MAX_SPEED*maxf(1.0,world.speed_multiplier))
 		move = minf(pace*dt,target-progress)
 	if move>.0001:
 		wait_time = 0.0

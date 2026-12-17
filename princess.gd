@@ -74,7 +74,7 @@ func move_animation(speed: float):
 		walking = is_walking
 		animation_player.play("Walking" if walking else "Idle", 0.18)
 		previous_phase = 0.0
-	animation_player.speed_scale = clampf(speed / WALK_SPEED * WALK_CADENCE, 0.2, 1.52) if walking else 1.0
+	animation_player.speed_scale = clampf(speed / WALK_SPEED * WALK_CADENCE, 0.2, 4.56) if walking else 1.0
 	if walking:
 		check_foot_contacts()
 
@@ -88,7 +88,7 @@ func update_breath(dt: float):
 	breath.advance(dt,not walking,mouth,axis)
 
 func reduce_arm_swing():
-	# Reduce angular offsets relative to the standing pose by exactly 15%.
+	# Reduce angular offsets relative to the standing pose by an additional 20% from the current 15% reduction.
 	var walk = animation_player.get_animation("Walking")
 	var idle = animation_player.get_animation("Idle")
 	for track in walk.get_track_count():
@@ -104,7 +104,7 @@ func reduce_arm_swing():
 		var neutral: Quaternion = idle.track_get_key_value(idle_track,0)
 		for key in walk.track_get_key_count(track):
 			var q: Quaternion = walk.track_get_key_value(track,key)
-			walk.track_set_key_value(track,key,neutral.slerp(q,0.85).normalized())
+			walk.track_set_key_value(track,key,neutral.slerp(q,0.85 * 0.80).normalized())
 
 func reduce_side_sway():
 	# Preserve the stride, pelvis height, and forward/back motion.
@@ -129,7 +129,7 @@ func reduce_side_sway():
 			var neutral: Vector3 = idle.track_get_key_value(idle_track,0)
 			for key in walk.track_get_key_count(track):
 				var pos: Vector3 = walk.track_get_key_value(track,key)
-				pos.x = lerpf(neutral.x,pos.x,0.8)
+				pos.x = lerpf(neutral.x,pos.x,0.8 * 0.8)
 				walk.track_set_key_value(track,key,pos)
 		elif type==Animation.TYPE_ROTATION_3D:
 			var index = skeleton.find_bone(bone)
@@ -150,7 +150,7 @@ func reduce_side_sway():
 					continue
 				twist = twist.normalized()
 				var swing = delta*twist.inverse()
-				var reduced = Quaternion.IDENTITY.slerp(twist,0.8)
+				var reduced = Quaternion.IDENTITY.slerp(twist,0.8 * 0.8)
 				walk.track_set_key_value(track,key,(swing*reduced*neutral).normalized())
 
 func check_foot_contacts():
