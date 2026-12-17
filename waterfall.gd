@@ -1,6 +1,6 @@
 extends "res://frozen_falls.gd"
 
-enum Phase { FOREST, WHITEOUT, REVEAL, SHORE, RETURN }
+enum Phase { FOREST, WHITEOUT, REVEAL, SHORE, RETURN, PASSAGE }
 var phase = Phase.FOREST
 var entered = false
 var locked = false
@@ -23,6 +23,9 @@ var rush: AudioStreamPlayer3D
 var pickup_from: Transform3D
 var return_shot: Transform3D
 var hand_bone: int
+var passage
+var reveal_low: Transform3D
+var reveal_high: Transform3D
 
 func setup(w,firs: Array,trunk: Mesh,snow: ShaderMaterial):
 	world = w
@@ -47,13 +50,22 @@ func begin():
 	if phase != Phase.FOREST:
 		return
 	lock_controls()
-	phase = Phase.WHITEOUT
+	phase = Phase.PASSAGE
+	passage = preload("res://forest_passage.gd").new()
+	passage.name = "ForestPassage"
+	world.add_child(passage)
+	passage.setup(world,resources[0],resources[1],resources[2])
+	veil.color = Color("132b38")
 	veil.modulate.a = 0
 	veil.show()
 
 func arrive():
 	# The key is already attached to the mouse. Retire only the old scenery,
 	# keeping both actors, their skeletons, the sky and the touch controller.
+	if passage:
+		passage.cleanup()
+		passage.queue_free()
+		passage = null
 	for prop in forest_nodes:
 		prop.process_mode = Node.PROCESS_MODE_DISABLED
 		prop.queue_free()
@@ -75,6 +87,7 @@ func arrive():
 	world.cam.environment.fog_depth_end = 53.0
 	world.cam.environment.fog_light_color = Color("a9bfdc")
 	world.princess.position = world.point(-1.45,14.6)
+	world.princess.show()
 	world.orbit_yaw = -.065
 	world.orbit_pitch = -.245
 	world.princess.rotation.y = PI+world.orbit_yaw
@@ -91,8 +104,11 @@ func arrive():
 	rest_fov = world.cam.fov
 	world.update_princess_camera(0.)
 	follow = world.cam.transform
-	wide = Transform3D(Basis.IDENTITY,Vector3(-2.9,2.57,10.7)).looking_at(Vector3(1.14,5.34,-5.7))
-	world.cam.transform = wide
+	var eye = Vector3(-2.9,2.57,10.7)
+	reveal_low = Transform3D(Basis.IDENTITY,eye).looking_at(Vector3(1.0,.05,3.2))
+	reveal_high = Transform3D(Basis.IDENTITY,eye).looking_at(Vector3(1.14,8.35,-5.7))
+	wide = Transform3D(Basis.IDENTITY,eye).looking_at(Vector3(1.14,5.34,-5.7))
+	world.cam.transform = reveal_low
 	world.cam.fov = 58.0
 	rush = AudioStreamPlayer3D.new()
 	rush.position = IMPACT+Vector3.UP*1.5
@@ -109,6 +125,11 @@ func advance(dt: float):
 	clock += dt
 	world.princess.update_breath(dt)
 	match phase:
+		Phase.PASSAGE:
+			passage.advance(dt)
+			veil.modulate.a = smoothstep(6.95,7.8,clock)
+			if clock>=7.8:
+				arrive()
 		Phase.WHITEOUT:
 			veil.modulate.a = smoothstep(0.,.55,clock)
 			if clock>.63:
@@ -117,10 +138,12 @@ func advance(dt: float):
 			veil.modulate.a = 1.-smoothstep(0.,.86,clock)
 			rush.volume_db = lerpf(-48.,-13.,smoothstep(0.,1.56,clock))
 			lake.set_shader_parameter("freeze",smoothstep(.36,4.1,clock))
-			var t = smoothstep(.58,4.1,clock)
-			world.cam.transform = wide.interpolate_with(follow,t)
-			world.cam.fov = lerpf(58.,rest_fov,t)
-			if t>=1.0:
+			# Discover the waterfall from the frozen shore up to the summit.
+			var rise = smoothstep(.65,4.45,clock)
+			var return_t = smoothstep(5.35,7.1,clock)
+			world.cam.transform = reveal_low.interpolate_with(reveal_high,rise).interpolate_with(follow,return_t)
+			world.cam.fov = lerpf(58.,rest_fov,return_t)
+			if return_t>=1.0:
 				veil.hide()
 				unlock()
 		Phase.RETURN:
