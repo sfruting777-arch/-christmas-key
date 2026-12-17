@@ -91,6 +91,10 @@ func arrive():
 		bullfinch.queue_free()
 		bullfinch = null
 	world.feature_obstacles.clear()
+	# Keep the princess outside the den and its entrance, including the bear
+	# when it emerges. The swept movement also handles fast frames.
+	var den_center = bear_den.collision_center()
+	world.feature_obstacles.append(Vector3(den_center.x,bear_den.PLAYER_CLEARANCE,den_center.z))
 	glade.name = "ChristmasGlade"
 	add_child(glade)
 	glade.setup(self,world,resources[0],resources[1])

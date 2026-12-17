@@ -1,5 +1,13 @@
 extends Node3D
 
+# This footprint includes the entrance and the snow shell. The rear of the
+# mound lies outside the existing walkable shoreline.
+const PLAYER_CLEARANCE = 2.65
+const CAMERA_CLEARANCE = 2.48
+
+func collision_center() -> Vector3:
+ return transform * Vector3(0,0,-.85)
+
 var bear: Node3D
 var clock := 0.0
 

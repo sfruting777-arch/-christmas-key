@@ -565,13 +565,21 @@ func update_princess_camera(dt: float):
 		var t = i/16.0
 		var q = camera_target+offset*t
 		var blocked = q.y<ground(q.x,q.z)+0.24
+		var blocked_by_den = false
+		if falls.entered and is_instance_valid(falls.bear_den):
+			var den = falls.bear_den
+			var center = den.collision_center()
+			if q.y < den.position.y+2.4 and Vector2(q.x-center.x,q.z-center.z).length_squared() < den.CAMERA_CLEARANCE*den.CAMERA_CLEARANCE:
+				blocked = true
+				blocked_by_den = true
 		if not blocked and not in_glade:
 			for obstacle in nearby_obstacles:
 				if Vector2(q.x-obstacle.x,q.z-obstacle.z).length_squared()<0.33*0.33:
 					blocked = true
 					break
 		if blocked:
-			distance = minf(distance,maxf(0.95,(t-0.08)*CAMERA_DISTANCE))
+			var minimum = 0.15 if blocked_by_den else 0.95
+			distance = minf(distance,maxf(minimum,(t-0.08)*CAMERA_DISTANCE))
 			break
 	cam.position = camera_target+basis.z*distance
 	cam.position.y = maxf(cam.position.y,ground(cam.position.x,cam.position.z)+0.25)
