@@ -28,6 +28,7 @@ var reveal_low: Transform3D
 var reveal_high: Transform3D
 var penguin
 var bear_den
+var bullfinch
 
 func setup(w,firs: Array,trunk: Mesh,snow: ShaderMaterial):
 	world = w
@@ -84,6 +85,11 @@ func arrive():
 	bear_den = preload("res://bear_den.gd").new()
 	add_child(bear_den)
 	bear_den.setup(self)
+	bullfinch = preload("res://bullfinch.gd").new()
+	add_child(bullfinch)
+	if not bullfinch.setup(bear_den):
+		bullfinch.queue_free()
+		bullfinch = null
 	resources.clear()
 	world.player_obstacles = trunks
 	world.feature_obstacles.clear()
@@ -295,6 +301,8 @@ func water_sound() -> AudioStreamWAV:
 	return clip
 
 func advance_life(dt: float):
+	if bullfinch != null:
+		bullfinch.advance(dt)
 	if bear_den != null:
 		bear_den.advance(dt)
 	if penguin != null:
