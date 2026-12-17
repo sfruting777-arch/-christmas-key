@@ -19,6 +19,8 @@ var active = false
 var arrived = false
 var wait_time = 0.0
 var glance = 0.0
+var final_sprint = false
+var hidden_in_forest = false
 
 func setup(w,actor,footprints):
 	world = w
@@ -62,6 +64,8 @@ func build_route(start: Vector3):
 		append_point(world.point(world.path_x(z),z))
 		z-=SAMPLE
 	append_point(world.point(world.path_x(END_Z),END_Z))
+	# The last metres veer into the forest instead of stopping on the trail.
+	append_point(world.point(world.path_x(END_Z-1.0)+2.8,END_Z-1.0))
 
 func append_point(p: Vector3):
 	var last = route[route.size()-1]
@@ -79,6 +83,9 @@ func begin():
 	arrived = false
 	wait_time = 0.0
 	glance = 0.0
+	final_sprint = false
+	hidden_in_forest = false
+	mouse.show()
 	mouse.rotation.y = heading()
 	mouse.set_running(false)
 
@@ -122,7 +129,14 @@ func advance(dt: float):
 	var forward_speed = player_step/maxf(dt,.001)
 	var target = minf(distances[distances.size()-1],current_progress+LEAD)
 	var move = 0.0
-	if on_path and distance<MAX_DISTANCE*maxf(1.0,world.speed_multiplier) and speed>.045 and forward_speed>.035 and progress<target:
+	var remaining = distances[distances.size()-1]-progress
+	# Once the princess is close to the final trees, the mouse breaks away.
+	# The sprint continues even if the player pauses, then waits out of sight.
+	if not final_sprint and remaining < 7.0 and distance < 6.8 and on_path and speed > .045:
+		final_sprint = true
+	if final_sprint and not hidden_in_forest:
+		move = minf(3.6*maxf(1.0,world.speed_multiplier)*dt,remaining)
+	elif on_path and distance<MAX_DISTANCE*maxf(1.0,world.speed_multiplier) and speed>.045 and forward_speed>.035 and progress<target:
 		var pace = clampf(forward_speed+maxf(0.0,LEAD-gap)*1.8,.24,MAX_SPEED*maxf(1.0,world.speed_multiplier))
 		move = minf(pace*dt,target-progress)
 	if move>.0001:
@@ -150,6 +164,10 @@ func advance(dt: float):
 			mouse.look_back(glance)
 	if progress>=distances[distances.size()-1]-.002:
 		mouse.set_running(false)
-		if distance<2.5:
+		if not hidden_in_forest:
+			hidden_in_forest = true
+			mouse.hide()
+		var goal = world.point(world.path_x(END_Z),END_Z)
+		if Vector2(p.x-goal.x,p.z-goal.z).length()<2.5:
 			active = false
 			arrived = true

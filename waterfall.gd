@@ -115,6 +115,7 @@ func arrive():
 	world.orbit_pitch = -.245
 	world.princess.rotation.y = PI+world.orbit_yaw
 	mouse = world.encounter.mouse
+	mouse.show()
 	mouse.position = world.point(-3.38,8.87)
 	mouse.set_running(false)
 	mouse.rotation.y = PI-.48
