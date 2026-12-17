@@ -12,7 +12,8 @@ func setup(world):
  snow.roughness = 1.0
  snow.cull_mode = BaseMaterial3D.CULL_DISABLED
  var inside = StandardMaterial3D.new()
- inside.albedo_color = Color('343631')
+ inside.albedo_color = Color('7891aa')
+ inside.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
  inside.roughness = 1.0
  # Solid snow mound around an open arched tunnel. The arch is built as
  # a ring, so the snow never covers the bear at the entrance.
@@ -78,7 +79,7 @@ func setup(world):
  back.position = Vector3(0,.32,-2.60)
  add_child(back)
  var haymat = StandardMaterial3D.new()
- haymat.albedo_color = Color('ac9361')
+ haymat.albedo_color = Color('b88737')
  haymat.roughness = 1.0
  var straw = CylinderMesh.new()
  straw.top_radius = .012
@@ -89,12 +90,12 @@ func setup(world):
  var mm = MultiMesh.new()
  mm.transform_format = MultiMesh.TRANSFORM_3D
  mm.mesh = straw
- mm.instance_count = 65
+ mm.instance_count = 220
  var rng = RandomNumberGenerator.new()
  rng.seed = 13171
  for i in mm.instance_count:
-  var x = rng.randf_range(-1.0,1.0)
-  var z = rng.randf_range(-2.0,.25)
+  var x = rng.randf_range(-.90,.90)
+  var z = rng.randf_range(-2.25,.20)
   var rot = Basis(Vector3.UP,rng.randf_range(0,TAU))*Basis(Vector3.FORWARD,PI*.5)
   mm.set_instance_transform(i,Transform3D(rot,Vector3(x,.035,z)))
  var bed = MultiMeshInstance3D.new()
@@ -110,17 +111,18 @@ func setup(world):
  if not bear: return false
  add_child(bear)
  bear.scale = Vector3.ONE*.529
- # Original model's front points along +Z; its bottom is at y=-1.
- bear.position = Vector3(0,.529,-1.45)
+ # Mesh bounds start at y=0, so the paws rest at the den floor.
+ bear.position = Vector3(0,.02,-1.65)
  return true
 
 func advance(dt: float):
  if not bear: return
- clock = fposmod(clock+dt,12.0)
+ clock = fposmod(clock+dt,21.0)
  var out = 0.0
- if clock < 1.0: out = smoothstep(0.0,1.0,clock)
- elif clock < 6.0: out = 1.0
- elif clock < 7.0: out = 1.0-smoothstep(6.0,7.0,clock)
- bear.position.z = lerpf(-2.35,-.56,out)
- bear.position.y = .529 + .015*sin(clock*2.1)*out
- bear.rotation.z = .016*sin(clock*1.3)*out
+ if clock < 7.0: out = smoothstep(0.0,7.0,clock)
+ elif clock < 9.0: out = 1.0
+ elif clock < 16.0: out = 1.0-smoothstep(9.0,16.0,clock)
+ # Hold inside for the last five seconds; the torso is half outside at rest.
+ bear.position.z = lerpf(-1.70,.30,out)
+ bear.position.y = .02 + .008*sin(clock*1.4)*out
+ bear.rotation.z = .01*sin(clock*1.3)*out
