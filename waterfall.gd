@@ -27,6 +27,7 @@ var passage
 var reveal_low: Transform3D
 var reveal_high: Transform3D
 var penguin
+var bear_den
 
 func setup(w,firs: Array,trunk: Mesh,snow: ShaderMaterial):
 	world = w
@@ -80,6 +81,9 @@ func arrive():
 	if not penguin.setup():
 		penguin.queue_free()
 		penguin = null
+	bear_den = preload("res://bear_den.gd").new()
+	add_child(bear_den)
+	bear_den.setup(self)
 	resources.clear()
 	world.player_obstacles = trunks
 	world.feature_obstacles.clear()
@@ -291,5 +295,7 @@ func water_sound() -> AudioStreamWAV:
 	return clip
 
 func advance_life(dt: float):
+	if bear_den != null:
+		bear_den.advance(dt)
 	if penguin != null:
 		penguin.advance(dt)
