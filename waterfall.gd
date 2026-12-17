@@ -26,6 +26,7 @@ var hand_bone: int
 var passage
 var reveal_low: Transform3D
 var reveal_high: Transform3D
+var penguin
 
 func setup(w,firs: Array,trunk: Mesh,snow: ShaderMaterial):
 	world = w
@@ -74,6 +75,11 @@ func arrive():
 	world.princess_tracks.advance(5.0)
 	entered = true
 	build(resources[0],resources[1],resources[2])
+	penguin = preload("res://penguin.gd").new()
+	add_child(penguin)
+	if not penguin.setup():
+		penguin.queue_free()
+		penguin = null
 	resources.clear()
 	world.player_obstacles = trunks
 	world.feature_obstacles.clear()
@@ -141,8 +147,15 @@ func advance(dt: float):
 			lake.set_shader_parameter("freeze",smoothstep(.36,4.1,clock))
 			# Discover the waterfall from the frozen shore up to the summit.
 			var rise = smoothstep(1.0,6.7,clock)
-			var return_t = smoothstep(7.5,9.2,clock)
-			world.cam.transform = reveal_low.interpolate_with(reveal_high,rise).interpolate_with(follow,return_t)
+			if penguin != null and clock>=6.9:
+				penguin.begin()
+			var shot = reveal_low.interpolate_with(reveal_high,rise)
+			if penguin != null and clock>=6.9:
+				var target = penguin.position + Vector3.UP*.20
+				var action = Transform3D(Basis.IDENTITY,reveal_high.origin).looking_at(target,Vector3.UP)
+				shot = shot.interpolate_with(action,smoothstep(6.9,7.5,clock))
+			var return_t = smoothstep(10.0,11.8,clock)
+			world.cam.transform = shot.interpolate_with(follow,return_t)
 			world.cam.fov = lerpf(58.,rest_fov,return_t)
 			if return_t>=1.0:
 				veil.hide()
@@ -276,3 +289,7 @@ func water_sound() -> AudioStreamWAV:
 	clip.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	clip.loop_end = count
 	return clip
+
+func advance_life(dt: float):
+	if penguin != null:
+		penguin.advance(dt)

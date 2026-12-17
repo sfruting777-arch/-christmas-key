@@ -437,6 +437,8 @@ func _input(e):
 				cam.rotation.x = clamp(cam.rotation.x-e.relative.y*0.004,-1.2,1.2)
 
 func _process(dt):
+	if falls.entered:
+		falls.advance_life(dt)
 	if speed_panel != null:
 		speed_panel.visible = not falls.locked and not (encounter != null and encounter.active)
 	if not falls.entered:
@@ -475,7 +477,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   76      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   77      %d FPS" % Engine.get_frames_per_second()
 
 
 func update_princess(move: Vector2,dt: float):
