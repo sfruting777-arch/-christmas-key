@@ -369,20 +369,20 @@ func spray():
 		var impact_spray = CPUParticles3D.new()
 		impact_spray.name = "CascadeImpactSpray"
 		impact_spray.mesh = spray_mesh
-		impact_spray.position = p
+		impact_spray.position = p+Vector3(0,.08,1.0)
 		impact_spray.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		impact_spray.amount = 16
+		impact_spray.amount = 32
 		impact_spray.lifetime = .8
 		impact_spray.preprocess = .8
 		impact_spray.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 		impact_spray.emission_box_extents = Vector3(.24,.04,.10)
 		impact_spray.direction = Vector3(0,1,.35)
 		impact_spray.spread = 68.0
-		impact_spray.initial_velocity_min = .35
-		impact_spray.initial_velocity_max = 1.3
+		impact_spray.initial_velocity_min = .65
+		impact_spray.initial_velocity_max = 2.0
 		impact_spray.gravity = Vector3(0,-4.8,0)
-		impact_spray.scale_amount_min = .20
-		impact_spray.scale_amount_max = .65
+		impact_spray.scale_amount_min = .8
+		impact_spray.scale_amount_max = 1.7
 		add_child(impact_spray)
 	var bounce = OmniLight3D.new()
 	bounce.light_color = Color("68efff")
