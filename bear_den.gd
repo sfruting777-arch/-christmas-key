@@ -7,6 +7,13 @@ func setup(world):
  name = 'SleepyBearDen'
  position = Vector3(7.5,world.height_at(7.5,16.2),16.2)
  rotation.y = PI - .15
+ # Restore the temporary placement selected on this device, if any.
+ var placement = ConfigFile.new()
+ if placement.load('user://bear_den_placement.cfg') == OK:
+  var x = float(placement.get_value('den','x',position.x))
+  var z = float(placement.get_value('den','z',position.z))
+  position = Vector3(x,world.height_at(x,z),z)
+  rotation.y = float(placement.get_value('den','yaw',rotation.y))
  var snow = StandardMaterial3D.new()
  snow.albedo_color = Color('e6f0fa')
  snow.roughness = 1.0

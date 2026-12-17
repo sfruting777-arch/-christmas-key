@@ -4,6 +4,8 @@ var slider: HSlider
 var readout: Label
 var active_touch = -1
 var world
+var place_button: Button
+var active_place = false
 
 func setup(w):
  world = w
@@ -58,6 +60,14 @@ func setup(w):
  slider.add_theme_stylebox_override('grabber_area',filled)
  slider.value_changed.connect(change_speed)
  box.add_child(slider)
+ place_button = Button.new()
+ place_button.text = 'ПОСТАВИТЬ БЕРЛОГУ ЗДЕСЬ'
+ place_button.add_theme_font_size_override('font_size',18)
+ place_button.custom_minimum_size = Vector2(300,48)
+ place_button.focus_mode = Control.FOCUS_NONE
+ place_button.mouse_filter = Control.MOUSE_FILTER_STOP
+ place_button.pressed.connect(place_den)
+ box.add_child(place_button)
 
 func change_speed(value: float):
  world.speed_multiplier = value/100.0
@@ -67,13 +77,17 @@ func captures(event: InputEvent) -> bool:
  if event is InputEventScreenTouch:
   if event.pressed and visible and get_global_rect().has_point(event.position):
    active_touch = event.index
-   set_from_touch(event.position)
+   active_place = place_button.get_global_rect().has_point(event.position)
+   if active_place: place_den()
+   else: set_from_touch(event.position)
    return true
   if event.index == active_touch:
-   if not event.pressed:active_touch = -1
+   if not event.pressed:
+    active_touch = -1
+    active_place = false
    return true
  elif event is InputEventScreenDrag and event.index == active_touch:
-  set_from_touch(event.position)
+  if not active_place: set_from_touch(event.position)
   return true
  return false
 
@@ -81,3 +95,21 @@ func set_from_touch(p: Vector2):
  var rect = slider.get_global_rect()
  var t = clampf((p.x-rect.position.x)/maxf(rect.size.x,1.0),0.0,1.0)
  slider.value = roundf((100.0+200.0*t)/10.0)*10.0
+
+func place_den():
+ if not world.falls.entered or world.falls.locked or world.falls.bear_den == null:
+  place_button.text = 'ДОЙДИТЕ ДО ВОДОПАДА'
+  return
+ var den = world.falls.bear_den
+ var p: Vector3 = world.princess.global_position
+ den.global_position = Vector3(p.x,world.falls.height_at(p.x,p.z),p.z)
+ den.global_rotation.y = world.princess.global_rotation.y
+ var config = ConfigFile.new()
+ config.set_value('den','x',den.global_position.x)
+ config.set_value('den','z',den.global_position.z)
+ config.set_value('den','yaw',den.global_rotation.y)
+ var error = config.save('user://bear_den_placement.cfg')
+ if error == OK:
+  place_button.text = 'ГОТОВО: %.2f, %.2f / %.2f' % [p.x,p.z,den.global_rotation.y]
+ else:
+  place_button.text = 'НЕ СОХРАНЕНО: %s' % error
