@@ -8,10 +8,10 @@ const LEDGES = [
  Vector3(-3.0,2.6482,-3.0),Vector3(-3.5,3.7395,-3.5),Vector3(-4.0,4.5669,-4.0),
  Vector3(-3.5,5.8079,-4.5),Vector3(-3.5,6.5857,-5.0),Vector3(-3.0,7.7160,-5.5),
  Vector3(-2.5,8.4473,-6.0),Vector3(-2.0,8.9380,-6.5),Vector3(-1.5,9.5806,-7.0),
- Vector3(-1.0,10.4240,-7.0)
+ Vector3(-.3,10.4240,-7.0)
 ]
 const DIVE_TIME = 2.32
-const SWIM_TIME = 4.0
+const SWIM_TIME = 9.0
 const HOP_TIME = .90
 const HOP_AIR = .72
 const LANDING = Vector3(1.0,-.20,-1.0)
@@ -112,7 +112,7 @@ func advance(dt: float):
    position=position_before.lerp(LANDING,horizontal)
    # Gravity-like fall, with a gentle push upwards on take-off.
    position.y=lerpf(position_before.y,LANDING.y,t*t)+.20*sin(PI*t)
-   rotation.y=atan2(LANDING.x-position_before.x,LANDING.z-position_before.z)+PI
+   rotation.y=atan2(LANDING.x-position_before.x,LANDING.z-position_before.z)
    model.rotation.x=.40*sin(PI*t)
    animate_wings(.42*sin(t*PI*4.0))
    if t>=1.0:
@@ -138,24 +138,31 @@ func advance(dt: float):
     var p2=SWIM_PATH[i+1]
     var p3=SWIM_PATH[mini(i+2,SWIM_PATH.size()-1)]
     position=p1.cubic_interpolate(p2,p0,p3,fraction)
-    position.y=lerpf(-.65,-.20,smoothstep(0.0,.35,swim_clock))+.025*sin(age*6.0)
-    model.show()
+    # Two brief dives on the way across, with smooth entry and resurfacing.
+    var dive_amount=0.0
+    for window in [Vector2(.22,.34),Vector2(.62,.75)]:
+     if u>=window.x and u<=window.y:
+      dive_amount=sin(PI*(u-window.x)/(window.y-window.x))
+    position.y=lerpf(-.65,-.20,smoothstep(0.0,.35,swim_clock))+.025*sin(age*6.0)-.7*dive_amount
+    model.visible=dive_amount<.84
+    if wake: wake.visible=model.visible
+    model.rotation.x=.65+.16*dive_amount
     var tangent=(p2-p1).normalized()
-    rotation.y=lerp_angle(rotation.y,atan2(tangent.x,tangent.z)+PI,1.0-exp(-5.0*dt))
+    rotation.y=lerp_angle(rotation.y,atan2(tangent.x,tangent.z),1.0-exp(-5.0*dt))
     model.rotation.z=.08*sin(age*5.0)
     animate_wings(.23*sin(age*8.0))
     if u>=1:
      stage=3
      clock=0.0
      position_before=position
-     model.rotation.z=0
+     model.rotation=Vector3.ZERO
      note_event('shore')
   3:
    var t=clampf(clock/1.15,0,1)
    var end=LEDGES[0]
    position=position_before.lerp(end,smoothstep(0.0,1.0,t))
    position.y+=.70*sin(PI*t)
-   rotation.y=atan2(end.x-position_before.x,end.z-position_before.z)+PI
+   rotation.y=atan2(end.x-position_before.x,end.z-position_before.z)
    animate_wings(.30*sin(PI*t))
    if t>=1:
     stage=4
@@ -172,7 +179,7 @@ func advance(dt: float):
    var ease=smoothstep(0.0,1.0,t)
    position=a.lerp(b,ease)
    position.y+=.82*sin(PI*t)
-   rotation.y=lerp_angle(rotation.y,atan2(b.x-a.x,b.z-a.z)+PI,1.0-exp(-9.0*dt))
+   rotation.y=lerp_angle(rotation.y,atan2(b.x-a.x,b.z-a.z),1.0-exp(-9.0*dt))
    model.rotation.x=.10*sin(TAU*t)
    animate_wings(.27*sin(PI*t))
    if clock>=HOP_TIME:
