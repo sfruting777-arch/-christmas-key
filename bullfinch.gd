@@ -12,6 +12,7 @@ var right_fore = -1
 var wing_rest = {}
 var flight_points = PackedVector3Array()
 var perch: Vector3
+var perch_heading: float
 
 func setup(den: Node3D):
  name = 'Bullfinch'
@@ -48,7 +49,9 @@ func setup(den: Node3D):
   Vector3(3.1,4.5,6.7),Vector3(8.0,3.8,9.7),perch
  ])
  position = perch
- rotation.y = den.rotation.y
+ var towards_waterfall = Vector3(1.35,0,-4.7)-perch
+ perch_heading = atan2(towards_waterfall.x,towards_waterfall.z)
+ rotation.y = perch_heading
  animate_wings(1.0,0.0)
  return true
 
@@ -57,6 +60,7 @@ func advance(dt: float):
  age = fposmod(age+dt,REST_TIME+FLIGHT_TIME)
  if age < REST_TIME:
   position = perch
+  rotation.y = lerp_angle(rotation.y,perch_heading,1.0-exp(-4.0*dt))
   animate_wings(1.0,.08*sin(age*1.8))
   return
  var t = (age-REST_TIME)/FLIGHT_TIME
@@ -74,6 +78,7 @@ func advance(dt: float):
  position = next_position
  var flap = sin((age-REST_TIME)*12.0)
  var landing = smoothstep(.88,.985,t)
+ rotation.y = lerp_angle(rotation.y,perch_heading,landing*(1.0-exp(-5.0*dt)))
  var takeoff = 1.0-smoothstep(.0,.065,t)
  var folded = maxf(landing,takeoff)
  animate_wings(folded,flap)
