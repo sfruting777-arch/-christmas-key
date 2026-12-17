@@ -14,6 +14,12 @@ var head_neutral = Quaternion.IDENTITY
 var head_turn = 0.0
 var rest_rotations = {}
 var last_rotations = {}
+var watch_time = 0.0
+var turn_start = 0.0
+var turn_target = 0.0
+var ear_bones = []
+var ear_rest = []
+var life_clock = 0.0
 const SPEED = 0.30
 
 func setup(w):
@@ -37,7 +43,7 @@ func setup(w):
   if player.has_animation('Walk'):
    player.get_animation('Walk').loop_mode = Animation.LOOP_LINEAR
    player.play('Walk')
-   player.speed_scale = 1.20
+   player.speed_scale = player.get_animation("Walk").length
    player.pause()
  var skeletons = model.find_children('*','Skeleton3D',true,false)
  if not skeletons.is_empty():
@@ -47,6 +53,12 @@ func setup(w):
    head_neutral = skeleton.get_bone_rest(head_index).basis.get_rotation_quaternion()
   for i in skeleton.get_bone_count():
    rest_rotations[i] = skeleton.get_bone_rest(i).basis.get_rotation_quaternion()
+  for ear in ['Bone_029','Bone_031']:
+   var index = skeleton.find_bone(ear)
+   if index >= 0:
+    ear_bones.append(index)
+    ear_rest.append(skeleton.get_bone_rest(index).basis.get_rotation_quaternion())
+  skeleton.reset_bone_poses()
  for mesh in model.find_children('*','MeshInstance3D',true,false):
   mesh.extra_cull_margin = .55
   mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -58,18 +70,32 @@ func setup(w):
   w.point(-11.4,-22.5)
  ])
  position = route[0]
- var dir = route[1]-route[0]
- rotation.y = atan2(dir.x,dir.z)-PI/2.0
+ # First face the princess, then turn toward the route when she approaches.
+ rotation.y = 0.0
 
 func _process(dt):
  if model == null or world == null or not world.princess_ready:
   return
+ life_clock += dt
  if state == 0:
-  if world.princess.position.distance_to(position)>9.0:
-   return
-  state = 1
-  if player and player.has_animation('Walk'):
-   player.play('Walk')
+  var toward = world.princess.position-position
+  if toward.length_squared()>.001:
+   var facing = atan2(toward.x,toward.z)-PI/2.0
+   rotation.y = lerp_angle(rotation.y,facing,1.0-exp(-4.0*dt))
+  watch_time = watch_time+dt if toward.length()<=6.5 else 0.0
+  if watch_time>=2.2:
+   state = 3
+   watch_time = 0.0
+   turn_start = rotation.y
+   var direction = route[1]-route[0]
+   turn_target = atan2(direction.x,direction.z)-PI/2.0
+ elif state == 3:
+  watch_time += dt
+  rotation.y = lerp_angle(turn_start,turn_target,smoothstep(0.0,1.25,watch_time))
+  if watch_time>=1.25:
+   state = 1
+   if player and player.has_animation('Walk'):
+    player.play('Walk',.25)
  elif state == 1:
   var a = route[segment]
   var b = route[segment+1]
@@ -105,13 +131,24 @@ func _process(dt):
  if skeleton and head_index >= 0:
   var to_hero = world.princess.global_position - global_position
   var local_dir = model.global_transform.basis.inverse() * to_hero
-  var target = clampf(atan2(-local_dir.z,local_dir.x),-.70,.70)
+  var target = clampf(atan2(-local_dir.z,local_dir.x),-.35,.35)
   if state == 1:
-   target *= .35
-  target += .045*sin(Time.get_ticks_msec()*.0015)
+   target *= .12
+  target += .018*sin(life_clock*1.1)
   head_turn = lerpf(head_turn,target,1.0-exp(-2.2*dt))
   var parent = skeleton.get_bone_parent(head_index)
   var up = skeleton.global_transform.basis.inverse()*Vector3.UP
   if parent >= 0:
    up = skeleton.get_bone_global_pose(parent).basis.inverse()*up
   skeleton.set_bone_pose_rotation(head_index,(Quaternion(up.normalized(),head_turn)*head_neutral).normalized())
+
+ # Small independent ear movements while standing, preserved by the walk clip.
+ if skeleton and state != 1:
+  for i in ear_bones.size():
+   var index = ear_bones[i]
+   var parent = skeleton.get_bone_parent(index)
+   var axis = skeleton.global_transform.basis.inverse()*Vector3.UP
+   if parent >= 0:
+    axis = skeleton.get_bone_global_pose(parent).basis.inverse()*axis
+   var wiggle = .035*sin(life_clock*1.35+i*1.7)+.065*pow(maxf(0.0,sin(life_clock*.83+i*2.0)),12.0)
+   skeleton.set_bone_pose_rotation(index,(Quaternion(axis.normalized(),wiggle)*ear_rest[i]).normalized())
