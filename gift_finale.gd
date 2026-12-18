@@ -3,7 +3,7 @@ extends Node3D
 const HOLD_TIME := 4.0
 const LIFT_TIME := 1.15
 const FLIGHT_TIME := 1.55
-const SHOW_TIME := 7.6
+const SHOW_TIME := 8.8
 const RETURN_TIME := 0.85
 const HELD_SCALE := 0.23
 const COLORS := [Color("#ffce62"), Color("#ff6881"), Color("#84dfff"), Color("#c793ff"), Color("#fff4c7")]
@@ -26,10 +26,10 @@ var high: Vector3
 var burst_specs: Array[Vector4] = []
 var sparks: Array[Vector3] = []
 var next_burst := 0
-const RAYS := 76
+const RAYS := 88
 const TRAIL_POINTS := 12
 const BURST_LIFE := 3.5
-const SPARK_COUNT := 3 * RAYS * TRAIL_POINTS
+const SPARK_COUNT := 4 * RAYS * TRAIL_POINTS
 var fireworks: MultiMeshInstance3D
 var sparks_multimesh: MultiMesh
 var firework_data: Array[Vector3] = []
@@ -100,9 +100,10 @@ func start():
 	sideways = camera_sky.basis.x
 	high = camera_sky.basis.y
 	burst_specs.assign([
-		Vector4(0.0, 0.0, 0.45, 5.0),
-		Vector4(1.20, -4.0, -0.25, 2.25),
-		Vector4(1.85, 4.0, -0.30, 2.25),
+		Vector4(0.0, 0.0, 2.5, 5.0),
+		Vector4(0.85, -3.6, 1.5, 2.65),
+		Vector4(1.55, 3.6, 2.0, 2.65),
+		Vector4(3.05, 0.1, 2.7, 5.2),
 	])
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 28731
@@ -190,15 +191,15 @@ func create_fireworks():
 	var image := Image.create(64, 64, false, Image.FORMAT_RGBA8)
 	for y in 64:
 		for x in 64:
-			var d := Vector2((x + 0.5) / 32.0 - 1.0, (y + 0.5) / 32.0 - 1.0).length()
-			var alpha := clampf(exp(-d * d * 14.0) + pow(maxf(0.0, 1.0 - d), 2.0) * 0.4, 0.0, 1.0)
+			var d := absf((x + 0.5) / 32.0 - 1.0)
+			var edge := minf(1.0, minf(y + 1.0, 64.0 - y) / 6.0)
+			var alpha := clampf((exp(-d * d * 9.0) + pow(maxf(0.0, 1.0 - d), 2.0) * 0.35) * edge, 0.0, 1.0)
 			image.set_pixel(x, y, Color(1, 1, 1, alpha))
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	material.billboard_keep_scale = true
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	material.vertex_color_use_as_albedo = true
 	material.albedo_texture = ImageTexture.create_from_image(image)
 	material.no_depth_test = true
@@ -240,27 +241,34 @@ func update_fireworks(time: float):
 		if t >= 0.0:
 			flash += exp(-t * 7.0)
 		var burst_center := launch_end + sideways * spec.y + high * spec.z
-		var tint := Color("#ffd16b") if burst_index == 0 else (Color("#ff6589") if burst_index == 1 else Color("#81deff"))
+		var tint: Color = [Color("#ffd16b"), Color("#ff688e"), Color("#7bdfff"), Color("#ffd67d")][burst_index]
 		for ray in RAYS:
 			var d := firework_data[burst_index * RAYS + ray]
 			for point in TRAIL_POINTS:
 				var index := (burst_index * RAYS + ray) * TRAIL_POINTS + point
-				var lag := float(point) * 0.065
-				var elapsed := t - lag
+				var elapsed := t - float(point) * 0.10
 				if elapsed <= 0.0 or t >= BURST_LIFE or elapsed >= BURST_LIFE:
 					sparks_multimesh.set_instance_transform(index, Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO), Vector3.ZERO))
 					continue
-				var travel := (1.0 - exp(-elapsed * 1.45)) * spec.w
-				var gravity := elapsed * elapsed * (0.38 if burst_index == 0 else 0.25)
+				var travel := (1.0 - exp(-elapsed * 1.20)) * spec.w
+				var gravity := elapsed * elapsed * (0.48 if burst_index == 0 or burst_index == 3 else 0.28)
 				var p := burst_center + d * travel - Vector3.UP * gravity
-				# A handful of sparks twinkle at different rates along each tail.
-				var fade := 1.0 - smoothstep(1.65, BURST_LIFE, t)
-				var shimmer := 0.72 + 0.28 * sin(t * 19.0 + ray * 2.13 + point * 1.6)
-				var tail_fade := pow(1.0 - float(point) / TRAIL_POINTS, 1.7)
-				var alpha := fade * shimmer * tail_fade
-				var size := (0.36 if point == 0 else 0.22) * (0.72 + tail_fade * 0.55)
-				sparks_multimesh.set_instance_transform(index, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * size), p))
-				sparks_multimesh.set_instance_color(index, Color(tint, alpha))
+				# Each glowing quad spans the gap to its neighbour, forming an unbroken trail.
+				var earlier := maxf(0.0, elapsed - 0.10)
+				var previous := burst_center + d * ((1.0 - exp(-earlier * 1.20)) * spec.w) - Vector3.UP * earlier * earlier * (0.48 if burst_index == 0 or burst_index == 3 else 0.28)
+				var view_axis := camera_sky.basis.z
+				var trail := p - previous
+				trail -= view_axis * trail.dot(view_axis)
+				var length := maxf(trail.length(), 0.055)
+				var along := trail.normalized() if trail.length_squared() > 0.000001 else camera_sky.basis.y
+				var across := along.cross(view_axis).normalized()
+				var tail_fade := pow(1.0 - float(point) / TRAIL_POINTS, 1.15)
+				var fade := 1.0 - smoothstep(1.8, BURST_LIFE, t)
+				var shimmer := 0.82 + 0.18 * sin(t * 18.0 + ray * 2.13 + point * 1.6)
+				var width := 0.14 + 0.13 * tail_fade
+				var basis := Basis(across * width, along * (length * 1.5 + 0.08), view_axis)
+				sparks_multimesh.set_instance_transform(index, Transform3D(basis, (p + previous) * 0.5))
+				sparks_multimesh.set_instance_color(index, Color(tint, fade * shimmer * tail_fade))
 	flash_light.light_energy = minf(flash * 1.5, 1.8)
 
 func firework_sound() -> AudioStreamWAV:
