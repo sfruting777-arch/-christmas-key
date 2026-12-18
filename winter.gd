@@ -418,6 +418,10 @@ func draw_pad():
 	hud.draw_circle(p+stick*62,30,Color(1,0.94,0.83,0.82))
 
 func _input(e):
+	if e is InputEventScreenTouch and e.pressed and falls.entered and falls.glade.chest != null:
+		if falls.glade.chest.handle_photo_touch(e.position):
+			get_viewport().set_input_as_handled()
+			return
 	if gift_controls_locked():
 		return
 	if e is InputEventScreenTouch and e.pressed and falls.door_captures(e.position):

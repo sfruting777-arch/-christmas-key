@@ -9,7 +9,8 @@ const MAX_ANGLE := 5.25
 var world
 var model: Node3D
 var animation: AnimationPlayer
-var angle := 2.45
+const ENTRY_ANGLE := 1.15
+var angle := ENTRY_ANGLE
 var direction := 1.0
 var state := 0
 var state_time := 0.0
@@ -59,6 +60,25 @@ func setup(w) -> bool:
 	animation.play("dog_walk", 0.25)
 	animation.speed_scale = 0.72
 	return true
+
+func hide_away():
+	hide()
+	active = false
+	if animation != null:
+		animation.pause()
+
+func start_at_glade_entry():
+	angle = ENTRY_ANGLE
+	direction = 1.0
+	state = 0
+	state_time = 0.0
+	state_duration = 8.5
+	place()
+	var velocity := Vector2(-sin(angle), cos(angle))
+	rotation.y = atan2(velocity.x, velocity.y)
+	animation.speed_scale = 0.72
+	animation.play("dog_walk", 0.25)
+	show()
 
 func place():
 	var spot := CENTER + Vector2(cos(angle), sin(angle)) * RADIUS

@@ -23,6 +23,7 @@ var gates: Array[Node3D] = []
 var chest
 var dancing_mice
 var arctic_fox
+var fox_in_glade := false
 var glade_music := preload("res://glade_music.gd").new()
 var grand_fir := preload("res://grand_fir.gd").new()
 var rng := RandomNumberGenerator.new()
@@ -148,6 +149,8 @@ func setup(falls, world, firs: Array, trunk: Mesh):
 	if not arctic_fox.setup(world):
 		arctic_fox.queue_free()
 		arctic_fox = null
+	else:
+		arctic_fox.hide_away()
 	world.feature_obstacles.append(Vector3(CENTER.x,TREE_CLEARANCE,CENTER.y))
 	rustle.position = world.point(-8.2,6.2)+Vector3.UP*1.7
 	rustle.stream = rustle_sound()
@@ -272,7 +275,16 @@ func advance(dt: float,player: Vector3):
 	if dancing_mice:
 		dancing_mice.advance(dt,player)
 	if arctic_fox:
-		arctic_fox.advance(dt,player)
+		# Spawn at the indicated side when the princess actually enters the
+		# clearing, not while she is still at the waterfall.
+		if opened and not fox_in_glade and player.x < CENTER.x + RADIUS + 0.25:
+			fox_in_glade = true
+			arctic_fox.start_at_glade_entry()
+		elif fox_in_glade and player.x > CENTER.x + RADIUS + 2.0:
+			fox_in_glade = false
+			arctic_fox.hide_away()
+		if fox_in_glade:
+			arctic_fox.advance(dt,player)
 	var finale_active: bool = chest != null and chest.finale != null and chest.finale.active
 	glade_music.advance(dt, passage_transition(player.x), opened, finale_active)
 

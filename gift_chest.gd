@@ -8,10 +8,22 @@ class PhotoHandButton extends Button:
 			add_theme_stylebox_override(state_name, StyleBoxEmpty.new())
 
 	func _draw():
-		var icon := load("res://photo_hand_gold.svg") as Texture2D
-		if icon != null:
-			var icon_size := Vector2(86, 100)
-			draw_texture_rect(icon, Rect2((size - icon_size) * 0.5, icon_size), false)
+		var gold := Color("e9bd60")
+		var edge := Color("fff0b8")
+		draw_set_transform(size * 0.5 + Vector2(0, 2), 0.0, Vector2.ONE * 1.65)
+		# Rounded palm and thumb, drawn directly so no image import is needed.
+		var palm := PackedVector2Array([
+			Vector2(-12, -4), Vector2(12, -4), Vector2(12, 11),
+			Vector2(9, 19), Vector2(5, 22), Vector2(-4, 22),
+			Vector2(-10, 18), Vector2(-19, 3), Vector2(-22, -3),
+			Vector2(-20, -7), Vector2(-17, -7), Vector2(-12, -1)])
+		draw_colored_polygon(palm, gold)
+		for finger in [Vector3(-11, -17, 5), Vector3(-4, -23, 5), Vector3(3, -21, 5), Vector3(10, -15, 4)]:
+			var half: float = finger.z * 0.5
+			draw_rect(Rect2(finger.x - half, finger.y, finger.z, -finger.y + 1.0), gold)
+			draw_circle(Vector2(finger.x, finger.y), half, gold, true, -1.0, true)
+		draw_line(Vector2(-8, 9), Vector2(-2, 15), edge, 1.2, true)
+		draw_line(Vector2(5, 10), Vector2(3, 15), edge, 1.2, true)
 
 var world
 var model: Node3D
@@ -70,6 +82,15 @@ func setup(w) -> bool:
 
 func captures(p: Vector2) -> bool:
 	return (marker != null and marker.visible and marker.get_global_rect().has_point(p)) or (replay_button != null and replay_button.visible and replay_button.get_global_rect().has_point(p))
+
+func handle_photo_touch(p: Vector2) -> bool:
+	if not photo_view.visible:
+		return false
+	var close_button := photo_view.get_node_or_null("PhotoHand") as Button
+	if close_button != null and close_button.get_global_rect().has_point(p):
+		close_photo()
+		return true
+	return false
 
 func blocks_player() -> bool:
 	return photo_view.visible or (finale != null and finale.active)

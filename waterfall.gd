@@ -366,6 +366,13 @@ func update_travel_door():
 	if Vector2(hero.x - anchor.x, hero.z - anchor.z).length() > 6.0 or world.cam.is_position_behind(anchor):
 		travel_door.hide()
 		return
+	# Only show the exit when the camera looks towards it from the player.
+	# The projected point must not appear over the waterfall in the reverse view.
+	var to_exit := Vector2(anchor.x - hero.x, anchor.z - hero.z)
+	var forward := Vector2(-world.cam.global_basis.z.x, -world.cam.global_basis.z.z)
+	if to_exit.length_squared() < 0.01 or forward.length_squared() < 0.01 or forward.normalized().dot(to_exit.normalized()) < 0.55:
+		travel_door.hide()
+		return
 	var screen: Vector2 = world.cam.unproject_position(anchor)
 	travel_door.visible = Rect2(Vector2.ZERO, world.hud.size).grow(-travel_door.size.x * 0.45).has_point(screen)
 	if travel_door.visible:
@@ -395,6 +402,9 @@ func reset_shore_story():
 	mouse.show()
 	glade.elapsed = 0.0
 	glade.opened = false
+	glade.fox_in_glade = false
+	if glade.arctic_fox != null:
+		glade.arctic_fox.hide_away()
 	glade.daylight_blend = -1.0
 	glade.evening_blend = -1.0
 	var env: Environment = world.cam.environment
