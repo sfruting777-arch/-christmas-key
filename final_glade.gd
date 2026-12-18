@@ -5,12 +5,13 @@ extends Node3D
 const CENTER = Vector2(-23.55,8.0)
 const RADIUS = 9.65
 const GATE_X = -6.25
-const TREE_CLEARANCE = 4.9
+const TREE_CLEARANCE = 5.88
 const OPEN_TIME = 2.6
 var foliage: ShaderMaterial
 var opened := false
 var elapsed := 0.0
 var daylight_blend := -1.0
+var evening_blend := -1.0
 var rustle := AudioStreamPlayer3D.new()
 var gates: Array[Node3D] = []
 var grand_fir := preload("res://grand_fir.gd").new()
@@ -115,6 +116,7 @@ func setup(falls, world, firs: Array, trunk: Mesh):
 	falls.batch(silhouette,backdrop,false)
 	build_gate(world,firs,falls)
 	grand_fir.name = "GrandFir"
+	grand_fir.scale = Vector3.ONE*1.2
 	add_child(grand_fir)
 	grand_fir.position = world.point(CENTER.x,CENTER.y)
 	grand_fir.build(world,trunk,foliage)
@@ -184,8 +186,8 @@ func camera_distance(target: Vector3,back: Vector3,distance: float,nearby: Array
 		arm = minf(arm,lerpf(safe,distance,clear))
 	# Keep the arm in front of the decorated skirt when looking back.
 	var nearest = Geometry2D.get_closest_point_to_segment(CENTER,origin,end)
-	var clearance = smoothstep(3.55,4.7,nearest.distance_to(CENTER))
-	var limit = maxf(1.5,origin.distance_to(CENTER)-3.47)
+	var clearance = smoothstep(4.26,5.64,nearest.distance_to(CENTER))
+	var limit = maxf(1.5,origin.distance_to(CENTER)-4.164)
 	arm = minf(arm,lerpf(limit,distance,clearance))
 	# The rock shelf borders the right side of the last stretch.
 	if back.z<-.01:
@@ -200,11 +202,21 @@ func update_view(world):
 	var depth = (q-focus).dot(world.cam.basis.z)
 	foliage.set_shader_parameter("clear_depth",maxf(0.,depth+.39)*smoothstep(4.,6.1,-focus.x))
 	var meadow = smoothstep(4.8,10.2,-focus.x)
-	if is_equal_approx(meadow,daylight_blend):
+	var evening = smoothstep(11.0,18.0,-focus.x)
+	if is_equal_approx(meadow,daylight_blend) and is_equal_approx(evening,evening_blend):
 		return
 	daylight_blend = meadow
+	evening_blend = evening
 	world.sun.light_energy = lerpf(1.12,.49,meadow)
-	world.cam.environment.fog_depth_begin = lerpf(12.,19.,meadow)
+	var env: Environment = world.cam.environment
+	env.fog_depth_begin = lerpf(12.,19.,meadow)
+	# A separate smooth transition begins beyond the trail. Restoring the
+	# same values in reverse preserves the waterfall when the player returns.
+	env.sky.sky_material.set_shader_parameter("evening",evening)
+	env.ambient_light_color = Color("9ebae6").lerp(Color("7e8fbf"),evening)
+	env.ambient_light_energy = lerpf(.56,.43,evening)
+	env.fog_light_color = Color("a9bfdc").lerp(Color("8294ba"),evening)
+	world.sun.light_energy *= lerpf(1.,.72,evening)
 
 func advance(dt: float,player: Vector3):
 	if elapsed < OPEN_TIME:
