@@ -3,7 +3,7 @@ extends Node3D
 const HOLD_TIME := 4.0
 const LIFT_TIME := 1.15
 const FLIGHT_TIME := 1.55
-const SHOW_TIME := 4.4
+const SHOW_TIME := 7.6
 const RETURN_TIME := 0.85
 const HELD_SCALE := 0.23
 const COLORS := [Color("#ffce62"), Color("#ff6881"), Color("#84dfff"), Color("#c793ff"), Color("#fff4c7")]
@@ -26,6 +26,14 @@ var high: Vector3
 var burst_specs: Array[Vector4] = []
 var sparks: Array[Vector3] = []
 var next_burst := 0
+const RAYS := 76
+const TRAIL_POINTS := 12
+const BURST_LIFE := 3.5
+const SPARK_COUNT := 3 * RAYS * TRAIL_POINTS
+var fireworks: MultiMeshInstance3D
+var sparks_multimesh: MultiMesh
+var firework_data: Array[Vector3] = []
+var flash_light: OmniLight3D
 var active := false
 var complete := false
 
@@ -64,6 +72,7 @@ func setup(w, slot: Vector3) -> bool:
 	canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	world.hud.add_child(canvas)
 	canvas.draw.connect(draw_sparks)
+	create_fireworks()
 	sound = AudioStreamPlayer.new()
 	sound.stream = firework_sound()
 	sound.volume_db = -12.0
@@ -88,18 +97,20 @@ func start():
 	sideways = camera_sky.basis.x
 	high = camera_sky.basis.y
 	burst_specs.assign([
-		Vector4(0.0, 0.0, 0.0, 2.9),
-		Vector4(0.52, -2.9, 1.55, 2.2),
-		Vector4(0.92, 3.05, 1.65, 2.35),
-		Vector4(1.60, -2.25, -1.35, 2.65),
-		Vector4(1.94, 2.30, -1.30, 2.75),
-		Vector4(2.42, 0.0, 1.20, 3.25),
+		Vector4(0.0, 0.0, 0.45, 5.0),
+		Vector4(1.20, -4.0, -0.25, 2.25),
+		Vector4(1.85, 4.0, -0.30, 2.25),
 	])
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 28731
-	for i in range(burst_specs.size() * 56):
-		var angle := TAU * float(i % 56) / 56.0 + rng.randf_range(-0.038, 0.038)
-		sparks.append(Vector3(cos(angle), sin(angle), rng.randf_range(0.58, 1.10)))
+	firework_data.clear()
+	for burst_index in burst_specs.size():
+		for ray in RAYS:
+			# Spherical launch vectors, so sparks occupy real depth.
+			var y := 1.0 - 2.0 * (float(ray) + 0.5) / RAYS
+			var ring := sqrt(maxf(0.0, 1.0 - y*y))
+			var angle := ray * 2.399963 + rng.randf_range(-0.13, 0.13)
+			firework_data.append(Vector3(cos(angle)*ring, y, sin(angle)*ring) * rng.randf_range(0.78, 1.16))
 	active = true
 	world.princess.hide()
 	jar.show()
@@ -131,6 +142,7 @@ func advance(dt: float):
 		jar.global_transform = Transform3D(spin.scaled(Vector3.ONE * HELD_SCALE), launch_point(rise))
 	else:
 		jar.hide()
+		update_fireworks(show_age)
 		while next_burst < burst_specs.size() and show_age >= burst_specs[next_burst].x:
 			sound.pitch_scale = 0.91 + float(next_burst % 4) * 0.09
 			sound.play()
@@ -140,6 +152,8 @@ func advance(dt: float):
 			world.cam.global_transform = camera_sky.interpolate_with(camera_start, back)
 			if back >= 1.0:
 				world.princess.show()
+				fireworks.hide()
+				flash_light.light_energy = 0.0
 				active = false
 				complete = true
 	canvas.queue_redraw()
@@ -168,30 +182,83 @@ func draw_sparks():
 			canvas.draw_circle(projected, (2.2 + 5.6 * a) * scale_px, Color(1.0, 0.56, 0.13, a * 0.38), true, -1.0, true)
 			canvas.draw_circle(projected, (1.3 + 2.3 * a) * scale_px, Color(1.0, 0.94, 0.68, a), true, -1.0, true)
 		return
-	for index in burst_specs.size():
-		var burst := burst_specs[index]
-		var t := flight - FLIGHT_TIME - burst.x
-		if t < 0.0 or t > 1.94:
-			continue
-		var center := launch_end + sideways * burst.y + high * burst.z
-		var where := cam.unproject_position(center)
-		var flash := 1.0 - smoothstep(0.02, 0.27, t)
-		if flash > 0.0:
-			canvas.draw_circle(where, (26.0 + t * 40.0) * scale_px, Color(1, 0.73, 0.39, flash * 0.20), true, -1.0, true)
-			canvas.draw_circle(where, 10.0 * flash * scale_px, Color(1, 0.98, 0.87, flash), true, -1.0, true)
-		for i in 56:
-			var seed := sparks[index * 56 + i]
-			var direction := (sideways * seed.x + high * seed.y) * burst.w * seed.z
-			var lag := maxf(0.0, t - 0.095 - 0.014 * (i % 5))
-			var p := center + direction * (1.0 - exp(-2.8 * t)) - Vector3.UP * (0.53 * t * t)
-			var tail := center + direction * (1.0 - exp(-2.8 * lag)) - Vector3.UP * (0.53 * lag * lag)
-			var a := (1.0 - smoothstep(0.66, 1.94, t)) * (0.72 + 0.28 * sin(float(i) * 1.7 + t * 24.0))
-			var tint: Color = COLORS[index % COLORS.size()] if i % 4 else COLORS[(index + 2) % COLORS.size()]
-			var tip := cam.unproject_position(p)
-			var end := cam.unproject_position(tail)
-			canvas.draw_line(end, tip, Color(tint, a * 0.26), 5.2 * scale_px, true)
-			canvas.draw_line(end, tip, Color(tint, a), 1.8 * scale_px, true)
-			canvas.draw_circle(tip, 1.8 * scale_px, Color(tint.lerp(Color.WHITE, 0.66), a), true, -1.0, true)
+func create_fireworks():
+	# One billboard mesh and one draw call for the whole display.
+	var image := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 64:
+			var d := Vector2((x + 0.5) / 32.0 - 1.0, (y + 0.5) / 32.0 - 1.0).length()
+			var alpha := clampf(exp(-d * d * 14.0) + pow(maxf(0.0, 1.0 - d), 2.0) * 0.4, 0.0, 1.0)
+			image.set_pixel(x, y, Color(1, 1, 1, alpha))
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	material.billboard_keep_scale = true
+	material.vertex_color_use_as_albedo = true
+	material.albedo_texture = ImageTexture.create_from_image(image)
+	material.no_depth_test = true
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
+	quad.material = material
+	sparks_multimesh = MultiMesh.new()
+	sparks_multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	sparks_multimesh.use_colors = true
+	sparks_multimesh.mesh = quad
+	sparks_multimesh.instance_count = SPARK_COUNT
+	sparks_multimesh.visible_instance_count = SPARK_COUNT
+	fireworks = MultiMeshInstance3D.new()
+	fireworks.name = "ChristmasFireworks"
+	fireworks.multimesh = sparks_multimesh
+	fireworks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fireworks.extra_cull_margin = 100.0
+	add_child(fireworks)
+	fireworks.top_level = true
+	fireworks.global_transform = Transform3D.IDENTITY
+	fireworks.hide()
+	flash_light = OmniLight3D.new()
+	flash_light.name = "FireworksGlow"
+	flash_light.shadow_enabled = false
+	flash_light.omni_range = 17.0
+	flash_light.light_color = Color(1.0, 0.62, 0.24)
+	flash_light.light_energy = 0.0
+	add_child(flash_light)
+	flash_light.top_level = true
+	flash_light.global_position = chest_slot + Vector3.UP * 5.0
+
+func update_fireworks(time: float):
+	fireworks.show()
+	sparks_multimesh.custom_aabb = AABB(launch_end - Vector3.ONE * 40.0, Vector3.ONE * 80.0)
+	var flash := 0.0
+	for burst_index in burst_specs.size():
+		var spec := burst_specs[burst_index]
+		var t := time - spec.x
+		if t >= 0.0:
+			flash += exp(-t * 7.0)
+		var burst_center := launch_end + sideways * spec.y + high * spec.z
+		var tint := Color("#ffd16b") if burst_index == 0 else (Color("#ff6589") if burst_index == 1 else Color("#81deff"))
+		for ray in RAYS:
+			var d := firework_data[burst_index * RAYS + ray]
+			for point in TRAIL_POINTS:
+				var index := (burst_index * RAYS + ray) * TRAIL_POINTS + point
+				var lag := float(point) * 0.065
+				var elapsed := t - lag
+				if elapsed <= 0.0 or t >= BURST_LIFE or elapsed >= BURST_LIFE:
+					sparks_multimesh.set_instance_transform(index, Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO), Vector3.ZERO))
+					continue
+				var travel := (1.0 - exp(-elapsed * 1.45)) * spec.w
+				var gravity := elapsed * elapsed * (0.38 if burst_index == 0 else 0.25)
+				var p := burst_center + d * travel - Vector3.UP * gravity
+				# A handful of sparks twinkle at different rates along each tail.
+				var fade := 1.0 - smoothstep(1.65, BURST_LIFE, t)
+				var shimmer := 0.72 + 0.28 * sin(t * 19.0 + ray * 2.13 + point * 1.6)
+				var tail_fade := pow(1.0 - float(point) / TRAIL_POINTS, 1.7)
+				var alpha := fade * shimmer * tail_fade
+				var size := (0.36 if point == 0 else 0.22) * (0.72 + tail_fade * 0.55)
+				sparks_multimesh.set_instance_transform(index, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * size), p))
+				sparks_multimesh.set_instance_color(index, Color(tint, alpha))
+	flash_light.light_energy = minf(flash * 1.5, 1.8)
 
 func firework_sound() -> AudioStreamWAV:
 	var clip := AudioStreamWAV.new()
