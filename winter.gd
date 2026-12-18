@@ -17,7 +17,7 @@ var princess_ready = false
 var princess_tracks
 var encounter
 var falls = preload("res://waterfall.gd").new()
-var orbit_yaw = -0.43
+var orbit_yaw = 0.58
 var orbit_pitch = -0.20
 var camera_target = Vector3.ZERO
 var player_obstacles: Array[Vector3] = []
@@ -27,6 +27,8 @@ var feature_obstacles: Array[Vector3] = []
 const HOLIDAY_CLEARANCE = 1.80
 const KEEPER_CLEARANCE = 0.86
 const CAMERA_DISTANCE = 3.8
+# Start on the path, before the lantern keeper at z=39.
+const FOREST_START_Z = 43.0
 
 func path_x(z):
 	return 4.0*sin(z*0.14)
@@ -252,8 +254,8 @@ func _ready():
 	env.fog_sun_scatter = 0.0
 	cam.environment = env
 	add_child(cam)
-	cam.position = point(path_x(33),33)+Vector3.UP*1.7
-	cam.rotation = Vector3(0.035,-0.43,0)
+	cam.position = point(path_x(FOREST_START_Z),FOREST_START_Z)+Vector3.UP*1.7
+	cam.rotation = Vector3(0.035,orbit_yaw,0)
 	add_child(sun)
 	sun.rotation_degrees = Vector3(-30,145,0)
 	sun.light_color = Color("ffdfbb")
@@ -352,7 +354,7 @@ func _ready():
 		trees[cell].append(pose)
 	wildlife(trunks,trees,details)
 	details.install(self)
-	# Preserve the original start location and view direction.
+	# Collect the forest collision obstacles.
 	for tr in trunks:
 		var foot = tr.origin-tr.basis.y*3.85
 		# Skip the festive tree transform, whose center is already represented below.
@@ -373,7 +375,7 @@ func _ready():
 			falls.forest_nodes.append(get_child(i))
 	add_child(falls)
 	princess.name = "Princess"
-	princess.position = point(path_x(33),33)
+	princess.position = point(path_x(FOREST_START_Z),FOREST_START_Z)
 	princess.rotation.y = orbit_yaw + PI
 	add_child(princess)
 	princess_ready = princess.build()
