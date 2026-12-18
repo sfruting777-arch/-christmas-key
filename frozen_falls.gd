@@ -8,6 +8,7 @@ var rng = RandomNumberGenerator.new()
 var powder: Texture2D
 var lake: ShaderMaterial
 var trunks: Array[Vector3] = []
+var den_foliage: ShaderMaterial
 var glade
 
 # Each set of parametric surfaces shares one indexed mesh and one material.
@@ -290,6 +291,9 @@ func shore():
 
 func forest(firs: Array, trunk: Mesh):
 	var crowns = [[],[],[]]
+	var den_crowns = [[],[],[]]
+	den_foliage = firs[0].surface_get_material(0).duplicate()
+	den_foliage.set_shader_parameter("camera_fade",true)
 	var stems = []
 	# Keep the central sight line clear even in landscape on iPad.
 	var grove = []
@@ -318,11 +322,21 @@ func forest(firs: Array, trunk: Mesh):
 		# Consume the original draws so the opposite shore stays identical.
 		if glade.replaces_tree(spec.x,spec.z):
 			continue
-		crowns[variant].append(Transform3D(b,p))
+		if Vector2(p.x-11.5,p.z-12.48).length()<9.0:
+			den_crowns[variant].append(Transform3D(b,p))
+		else:
+			crowns[variant].append(Transform3D(b,p))
 		stems.append(Transform3D(b,p+b.y*3.85))
 		trunks.append(p)
 	for k in firs.size():
 		batch(firs[k],crowns[k])
+		if not den_crowns[k].is_empty():
+			# Foreground branches fade for the camera. A separate shadow-only
+			# copy keeps their shadows independent of the camera position.
+			var visible_fir = batch(firs[k],den_crowns[k],false)
+			visible_fir.material_override = den_foliage
+			var shadow_fir = batch(firs[k],den_crowns[k])
+			shadow_fir.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	batch(trunk,stems)
 
 func batch(mesh: Mesh,poses: Array,shadow := true):

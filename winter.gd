@@ -489,7 +489,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   83      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   84      %d FPS" % Engine.get_frames_per_second()
 
 
 func update_princess(move: Vector2,dt: float):
@@ -601,6 +601,10 @@ func update_princess_camera(dt: float):
 		var lift = smoothstep(-.83,-.28,orbit_pitch)*1.34
 		aim.y += lift*distance/CAMERA_DISTANCE
 	cam.look_at(aim,Vector3.UP)
+	if falls.entered and falls.den_foliage != null:
+		var near_den = 1.0-smoothstep(7.0,11.0,Vector2(target.x-11.5,target.z-12.48).length())
+		var depth = maxf(0.0,(cam.position-target).dot(cam.basis.z)+.39)
+		falls.den_foliage.set_shader_parameter("clear_depth",depth*near_den)
 	if falls.entered and falls.glade.opened:
 		falls.glade.update_view(self)
 
