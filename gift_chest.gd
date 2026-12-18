@@ -1,5 +1,29 @@
 extends Node3D
 
+class PhotoHandButton extends Button:
+	func _ready():
+		focus_mode = Control.FOCUS_NONE
+		tooltip_text = "Убрать фото"
+		for state_name in ["normal", "hover", "pressed", "focus", "disabled"]:
+			add_theme_stylebox_override(state_name, StyleBoxEmpty.new())
+
+	func _draw():
+		var center := size * 0.5
+		var gold := Color("e9bd60")
+		draw_set_transform(center + Vector2(-1, 1), 0.0, Vector2.ONE)
+		# A small open palm, without a surrounding sign or circle.
+		var palm := PackedVector2Array([
+			Vector2(-12, -4), Vector2(12, -4), Vector2(12, 11),
+			Vector2(9, 19), Vector2(5, 22), Vector2(-4, 22),
+			Vector2(-10, 18), Vector2(-19, 3), Vector2(-22, -3),
+			Vector2(-20, -7), Vector2(-17, -7), Vector2(-12, -1)])
+		draw_colored_polygon(palm, gold)
+		# Four separate upright fingers form an easy-to-read hand silhouette.
+		for finger in [Vector3(-11, -17, 5), Vector3(-4, -23, 5), Vector3(3, -21, 5), Vector3(10, -15, 4)]:
+			var half: float = finger.z * 0.5
+			draw_rect(Rect2(finger.x - half, finger.y, finger.z, -finger.y + 1.0), gold)
+			draw_circle(Vector2(finger.x, finger.y), half, gold, true, -1.0, true)
+
 var world
 var model: Node3D
 var lid: Node3D
@@ -120,15 +144,13 @@ func make_photo_view():
 	picture.set_anchor(SIDE_TOP, 0.045, true)
 	picture.set_anchor(SIDE_RIGHT, 0.954, true)
 	picture.set_anchor(SIDE_BOTTOM, 0.853, true)
-	var close := Button.new()
-	close.text = "Положить фото"
-	close.add_theme_font_size_override("font_size", 27)
-	close.focus_mode = Control.FOCUS_NONE
+	var close := PhotoHandButton.new()
+	close.name = "PhotoHand"
 	overlay.add_child(close)
 	close.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	close.offset_left = -128
-	close.offset_right = 128
-	close.offset_top = -72
+	close.offset_left = -70
+	close.offset_right = 70
+	close.offset_top = -108
 	close.offset_bottom = -18
 	close.pressed.connect(close_photo)
 	overlay.hide()
