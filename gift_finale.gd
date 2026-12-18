@@ -76,8 +76,10 @@ func setup(w, slot: Vector3) -> bool:
 	canvas.draw.connect(draw_sparks)
 	create_fireworks()
 	sound = AudioStreamPlayer.new()
-	var recording_path := "res://private_audio/fireworks_clean_v2.mp3"
-	if FileAccess.file_exists(recording_path):
+	var recording_path := "res://fireworks_clean_v2.mp3"
+	if ResourceLoader.exists(recording_path):
+		sound.stream = load(recording_path)
+	elif FileAccess.file_exists(recording_path):
 		sound.stream = AudioStreamMP3.load_from_file(recording_path)
 	custom_firework_sound = sound.stream != null
 	if not custom_firework_sound:
