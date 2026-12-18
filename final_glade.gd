@@ -5,6 +5,9 @@ extends Node3D
 const CENTER = Vector2(-23.55,8.0)
 const RADIUS = 9.65
 const GATE_X = -6.25
+# Midpoint between the gateway and the clearing entrance.
+const TRANSITION_START = 10.3
+const TRANSITION_END = 12.3
 const TREE_CLEARANCE = 5.88
 const OPEN_TIME = 2.6
 var foliage: ShaderMaterial
@@ -219,7 +222,7 @@ func update_view(world):
 	var depth = (q-focus).dot(world.cam.basis.z)
 	foliage.set_shader_parameter("clear_depth",maxf(0.,depth+.39)*smoothstep(4.,6.1,-focus.x))
 	var meadow = smoothstep(4.8,10.2,-focus.x)
-	var evening = smoothstep(11.0,18.0,-focus.x)
+	var evening = passage_transition(focus.x) if opened else 0.0
 	if is_equal_approx(meadow,daylight_blend) and is_equal_approx(evening,evening_blend):
 		return
 	daylight_blend = meadow
@@ -234,6 +237,9 @@ func update_view(world):
 	env.ambient_light_energy = lerpf(.56,.43,evening)
 	env.fog_light_color = Color("a9bfdc").lerp(Color("8294ba"),evening)
 	world.sun.light_energy *= lerpf(1.,.72,evening)
+
+func passage_transition(x: float) -> float:
+	return smoothstep(TRANSITION_START, TRANSITION_END, -x)
 
 func advance(dt: float,player: Vector3):
 	if elapsed < OPEN_TIME:
@@ -253,7 +259,7 @@ func advance(dt: float,player: Vector3):
 	if dancing_mice:
 		dancing_mice.advance(dt,player)
 	var finale_active: bool = chest != null and chest.finale != null and chest.finale.active
-	glade_music.advance(dt, Vector2(player.x, player.z).distance_to(CENTER), opened, finale_active)
+	glade_music.advance(dt, passage_transition(player.x), opened, finale_active)
 
 func rustle_sound() -> AudioStreamWAV:
 	# Two soft, overlapping gusts with a little high-frequency needle noise.
