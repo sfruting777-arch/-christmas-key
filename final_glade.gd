@@ -16,6 +16,7 @@ var rustle := AudioStreamPlayer3D.new()
 var gates: Array[Node3D] = []
 var chest
 var dancing_mice
+var glade_music := preload("res://glade_music.gd").new()
 var grand_fir := preload("res://grand_fir.gd").new()
 var rng := RandomNumberGenerator.new()
 
@@ -141,6 +142,8 @@ func setup(falls, world, firs: Array, trunk: Mesh):
 	rustle.max_distance = 21.
 	rustle.volume_db = -11.
 	add_child(rustle)
+	add_child(glade_music)
+	glade_music.setup()
 
 func simplified_fir(world) -> ArrayMesh:
 	var tool = SurfaceTool.new()
@@ -249,6 +252,8 @@ func advance(dt: float,player: Vector3):
 		chest.advance(dt)
 	if dancing_mice:
 		dancing_mice.advance(dt,player)
+	var finale_active: bool = chest != null and chest.finale != null and chest.finale.active
+	glade_music.advance(dt, Vector2(player.x, player.z).distance_to(CENTER), opened, finale_active)
 
 func rustle_sound() -> AudioStreamWAV:
 	# Two soft, overlapping gusts with a little high-frequency needle noise.
