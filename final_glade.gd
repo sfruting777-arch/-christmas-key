@@ -22,6 +22,7 @@ var rustle := AudioStreamPlayer3D.new()
 var gates: Array[Node3D] = []
 var chest
 var dancing_mice
+var arctic_fox
 var glade_music := preload("res://glade_music.gd").new()
 var grand_fir := preload("res://grand_fir.gd").new()
 var rng := RandomNumberGenerator.new()
@@ -141,6 +142,12 @@ func setup(falls, world, firs: Array, trunk: Mesh):
 	dancing_mice.name = "DancingMice"
 	add_child(dancing_mice)
 	dancing_mice.setup(world,CENTER)
+	arctic_fox = preload("res://arctic_fox.gd").new()
+	arctic_fox.name = "ArcticFox"
+	add_child(arctic_fox)
+	if not arctic_fox.setup(world):
+		arctic_fox.queue_free()
+		arctic_fox = null
 	world.feature_obstacles.append(Vector3(CENTER.x,TREE_CLEARANCE,CENTER.y))
 	rustle.position = world.point(-8.2,6.2)+Vector3.UP*1.7
 	rustle.stream = rustle_sound()
@@ -264,6 +271,8 @@ func advance(dt: float,player: Vector3):
 		chest.advance(dt)
 	if dancing_mice:
 		dancing_mice.advance(dt,player)
+	if arctic_fox:
+		arctic_fox.advance(dt,player)
 	var finale_active: bool = chest != null and chest.finale != null and chest.finale.active
 	glade_music.advance(dt, passage_transition(player.x), opened, finale_active)
 

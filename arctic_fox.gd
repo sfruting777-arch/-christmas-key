@@ -1,0 +1,81 @@
+extends Node3D
+
+const CENTER := Vector2(-23.55, 8.0)
+const RADIUS := 7.5
+const WALK_SPEED := 0.42
+var world
+var model: Node3D
+var animation: AnimationPlayer
+var angle := 2.45
+var direction := 1.0
+var state := 0
+var state_time := 0.0
+var state_duration := 4.5
+var rng := RandomNumberGenerator.new()
+var active := false
+
+func setup(w) -> bool:
+	world = w
+	rng.seed = 38261
+	var doc := GLTFDocument.new()
+	var data := GLTFState.new()
+	if doc.append_from_buffer(FileAccess.get_file_as_bytes("res://arctic_fox.glb"), "", data) != OK:
+		push_warning("Could not load the arctic fox")
+		return false
+	model = doc.generate_scene(data, 30, false, false)
+	if model == null:
+		return false
+	add_child(model)
+	var players := model.find_children("*", "AnimationPlayer", true, false)
+	if players.is_empty():
+		push_warning("Arctic fox has no animations")
+		return false
+	animation = players[0]
+	for key in ["dog_walk", "fox_mon_xiaohuli_01_idle1", "fox_mon_xiaohuli_01_sit"]:
+		if not animation.has_animation(key):
+			push_warning("Arctic fox animation missing: " + key)
+			return false
+	animation.get_animation("dog_walk").loop_mode = Animation.LOOP_LINEAR
+	animation.get_animation("fox_mon_xiaohuli_01_idle1").loop_mode = Animation.LOOP_NONE
+	animation.get_animation("fox_mon_xiaohuli_01_sit").loop_mode = Animation.LOOP_NONE
+	model.scale = Vector3.ONE * 0.73
+	place()
+	animation.play("dog_walk", 0.25)
+	animation.speed_scale = 0.72
+	return true
+
+func place():
+	var spot := CENTER + Vector2(cos(angle), sin(angle)) * RADIUS
+	position = world.point(spot.x, spot.y)
+
+func advance(dt: float, player: Vector3):
+	# Keep distant animation paused, then resume without jumping ahead.
+	var close := position.distance_squared_to(player) < 30.0 * 30.0
+	if close != active:
+		active = close
+		if active:
+			animation.play()
+		else:
+			animation.pause()
+	if not active:
+		return
+	state_time += dt
+	if state == 0 or state == 2:
+		angle += direction * WALK_SPEED / RADIUS * dt
+		if angle > 4.02:
+			angle = 4.02
+			direction = -1.0
+		elif angle < 2.26:
+			angle = 2.26
+			direction = 1.0
+		place()
+		var velocity := Vector2(-sin(angle), cos(angle)) * direction
+		# Meshy fox faces +Z in its local coordinates.
+		rotation.y = lerp_angle(rotation.y, atan2(velocity.x, velocity.y), 1.0 - exp(-4.0 * dt))
+	if state_time >= state_duration:
+		state_time = 0.0
+		state_duration = rng.randf_range(4.0, 5.0)
+		state = (state + 1) % 4
+		var names := ["dog_walk", "fox_mon_xiaohuli_01_sit", "dog_walk", "fox_mon_xiaohuli_01_idle1"]
+		animation.speed_scale = 0.72 if state == 0 or state == 2 else 1.0
+		animation.play(names[state], 0.35)
