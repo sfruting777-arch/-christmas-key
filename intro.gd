@@ -38,6 +38,9 @@ var snowflake_halo: StandardMaterial3D
 var tile_players: Array[AudioStreamPlayer] = []
 var tile_step_index = 0
 const TileStepSamples = preload("res://tile_step_samples.gd")
+const PrincessIntroSample = preload("res://princess_intro_sample.gd")
+var intro_voice: AudioStreamPlayer
+var intro_voice_started := false
 const DoorWindSample = preload("res://door_wind_sample.gd")
 const WinterTransition = preload("res://winter_transition.gd")
 var door_wind: AudioStreamPlayer3D
@@ -70,6 +73,8 @@ func _ready():
 	update_camera(0.0)
 	build_hud()
 	setup_door_wind()
+	if player_ready:
+		setup_intro_voice()
 
 func material(color: Color, roughness: float, metal: float = 0.0) -> StandardMaterial3D:
 	var mat = StandardMaterial3D.new()
@@ -303,6 +308,20 @@ func touches_snowflake(screen: Vector2) -> bool:
 		return false
 	var point = start+direction*distance
 	return Vector2(point.x-SNOWFLAKE_CENTER.x,point.y-SNOWFLAKE_CENTER.y).length() <= SNOWFLAKE_TOUCH_RADIUS
+
+func setup_intro_voice():
+	var stream = AudioStreamOggVorbis.load_from_buffer(Marshalls.base64_to_raw(PrincessIntroSample.CLIP))
+	if stream == null:
+		return
+	intro_voice = AudioStreamPlayer.new()
+	intro_voice.name = "PrincessIntroVoice"
+	intro_voice.stream = stream
+	intro_voice.volume_db = -1.0
+	add_child(intro_voice)
+	await get_tree().create_timer(3.0,false).timeout
+	if not opening and is_instance_valid(intro_voice) and not intro_voice_started:
+		intro_voice_started = true
+		intro_voice.play()
 
 func setup_door_wind():
 	var stream = AudioStreamOggVorbis.load_from_buffer(Marshalls.base64_to_raw(DoorWindSample.CLIP))
