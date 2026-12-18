@@ -1,6 +1,6 @@
 extends Node3D
 
-# Decode the same mouse once and share its mesh resources between five rigs.
+# Decode the same mouse once and share its mesh resources between six rigs.
 var dancers = []
 var clock := 0.0
 
@@ -13,8 +13,8 @@ func setup(world, center: Vector2) -> bool:
 	var template = document.generate_scene(state,30,false,false)
 	if not template:
 		return false
-	for i in 5:
-		var angle = [-1.25,-.85,-.43,.43,.85][i]
+	for i in 6:
+		var angle = [-1.25,-.85,-.43,.43,.85,1.25][i]
 		var spot = center+Vector2(cos(angle),sin(angle))*6.5
 		var pivot = Node3D.new()
 		pivot.name = "DancingMouse%d" % (i+1)
@@ -43,7 +43,7 @@ func setup(world, center: Vector2) -> bool:
 			rests.append(sk.get_bone_pose_rotation(bone) if bone>=0 else Quaternion.IDENTITY)
 		dancers.append({"pivot":pivot,"skeleton":sk,"bones":bones,"rests":rests,"ground":pivot.position.y,"yaw":pivot.rotation.y,"phase":i*.83})
 	template.free()
-	return dancers.size()==5
+	return dancers.size()==6
 
 func advance(dt: float,player: Vector3):
 	clock = fposmod(clock+dt,1000.)
@@ -52,15 +52,15 @@ func advance(dt: float,player: Vector3):
 		var pivot: Node3D = mouse.pivot
 		if pivot.position.distance_squared_to(player)>28.*28.:
 			continue
-		var t = clock*3.15+mouse.phase
-		pivot.position.y = mouse.ground + .025*maxf(0.,sin(t*2.))
-		pivot.rotation.y = mouse.yaw+.22*sin(t*.5)
-		pivot.rotation.z = .13*sin(t)
+		var t = clock*(3.15*1.3)+mouse.phase
+		pivot.position.y = mouse.ground + (.025*1.3)*maxf(0.,sin(t*2.))
+		pivot.rotation.y = mouse.yaw+(.22*1.3)*sin(t*.5)
+		pivot.rotation.z = (.13*1.3)*sin(t)
 		var sk: Skeleton3D = mouse.skeleton
 		var bones: Array = mouse.bones
 		for i in bones.size():
 			if bones[i]<0: continue
 			var a = [1.0,-1.0,.10,.15][i]
-			var b = [.42,-.42,0.,0.][i]*sin(t+(i%2)*.45)
+			var b = [.546,-.546,0.,0.][i]*sin(t+(i%2)*.45)
 			var axis = Vector3.FORWARD if i<2 else Vector3.UP
 			sk.set_bone_pose_rotation(bones[i],mouse.rests[i]*Quaternion(axis,a+b))
