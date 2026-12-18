@@ -26,7 +26,7 @@ var high: Vector3
 var burst_specs: Array[Vector4] = []
 var sparks: Array[Vector3] = []
 var next_burst := 0
-const RAYS := 88
+const RAYS := 72
 const TRAIL_POINTS := 12
 const BURST_LIFE := 3.5
 const SPARK_COUNT := 7 * RAYS * TRAIL_POINTS
@@ -215,7 +215,7 @@ func create_fireworks():
 		for x in 64:
 			var d := absf((x + 0.5) / 32.0 - 1.0)
 			var edge := minf(1.0, minf(y + 1.0, 64.0 - y) / 6.0)
-			var alpha := clampf((exp(-d * d * 9.0) + pow(maxf(0.0, 1.0 - d), 2.0) * 0.35) * edge, 0.0, 1.0)
+			var alpha := clampf((exp(-d * d * 6.0) + pow(maxf(0.0, 1.0 - d), 2.0) * 0.46) * edge, 0.0, 1.0)
 			image.set_pixel(x, y, Color(1, 1, 1, alpha))
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -292,8 +292,8 @@ func update_fireworks(time: float):
 				var across := along.cross(view_axis).normalized()
 				var tail_fade := pow(1.0 - float(point) / TRAIL_POINTS, 1.15)
 				var fade := 1.0 - smoothstep(1.8, BURST_LIFE, t)
-				var shimmer := 0.82 + 0.18 * sin(t * 18.0 + ray * 2.13 + point * 1.6)
-				var width := 0.14 + 0.13 * tail_fade
+				var shimmer := 0.76 + 0.24 * sin(t * 21.0 + ray * 2.13 + point * 1.6)
+				var width := 0.10 + 0.10 * tail_fade
 				var basis := Basis(across * width, along * (length * 1.5 + 0.08), view_axis)
 				sparks_multimesh.set_instance_transform(index, Transform3D(basis, (p + previous) * 0.5))
 				sparks_multimesh.set_instance_color(index, Color(tint, fade * shimmer * tail_fade))

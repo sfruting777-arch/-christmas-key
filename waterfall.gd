@@ -314,9 +314,9 @@ func water_sound() -> AudioStreamWAV:
 
 func advance_life(dt: float):
 	# The waterfall stays audible on its side of the trail and fades out
-	# across the same midpoint that brings in the clearing's music.
+	# across its existing midpoint farther along the path.
 	if phase == Phase.SHORE and rush != null and not locked:
-		var mix: float = glade.passage_transition(world.princess.global_position.x) if recovered and glade.opened else 0.0
+		var mix: float = glade.waterfall_transition(world.princess.global_position.x) if recovered and glade.opened else 0.0
 		var target_db: float = -13.0 + linear_to_db(maxf(1.0 - mix, 0.0001))
 		rush.volume_db = move_toward(rush.volume_db, target_db, 32.0 * dt)
 	if recovered and not locked:

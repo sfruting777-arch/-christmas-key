@@ -5,9 +5,12 @@ extends Node3D
 const CENTER = Vector2(-23.55,8.0)
 const RADIUS = 9.65
 const GATE_X = -6.25
-# Midpoint between the gateway and the clearing entrance.
-const TRANSITION_START = 10.3
-const TRANSITION_END = 12.3
+# Start the music and evening as the princess enters the gateway.
+const TRANSITION_START = 6.25
+const TRANSITION_END = 9.25
+# The waterfall keeps its existing fade point farther down the path.
+const WATERFALL_FADE_START = 10.3
+const WATERFALL_FADE_END = 12.3
 const TREE_CLEARANCE = 5.88
 const OPEN_TIME = 2.6
 var foliage: ShaderMaterial
@@ -240,6 +243,9 @@ func update_view(world):
 
 func passage_transition(x: float) -> float:
 	return smoothstep(TRANSITION_START, TRANSITION_END, -x)
+
+func waterfall_transition(x: float) -> float:
+	return smoothstep(WATERFALL_FADE_START, WATERFALL_FADE_END, -x)
 
 func advance(dt: float,player: Vector3):
 	if elapsed < OPEN_TIME:
