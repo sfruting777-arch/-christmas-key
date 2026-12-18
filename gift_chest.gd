@@ -4,6 +4,7 @@ var world
 var model: Node3D
 var lid: Node3D
 var marker: Button
+var replay_button: Button
 var opened := false
 var opening := false
 var age := 0.0
@@ -45,6 +46,7 @@ func setup(w) -> bool:
 	add_child(photo)
 	photo.hide()
 	make_photo_view()
+	make_replay_button()
 	finale = preload("res://gift_finale.gd").new()
 	add_child(finale)
 	if not finale.setup(world, to_global(Vector3(0.0, 0.36, 0.0))):
@@ -54,7 +56,7 @@ func setup(w) -> bool:
 	return true
 
 func captures(p: Vector2) -> bool:
-	return marker != null and marker.visible and marker.get_global_rect().has_point(p)
+	return (marker != null and marker.visible and marker.get_global_rect().has_point(p)) or (replay_button != null and replay_button.visible and replay_button.get_global_rect().has_point(p))
 
 func blocks_player() -> bool:
 	return photo_view.visible or (finale != null and finale.active)
@@ -72,6 +74,28 @@ func interact():
 		clear_touch()
 		world.princess.move_animation(0.0)
 		finale.start()
+
+func make_replay_button():
+	replay_button = Button.new()
+	replay_button.text = "Повторить сцену"
+	replay_button.add_theme_font_size_override("font_size", 27)
+	replay_button.focus_mode = Control.FOCUS_NONE
+	world.hud.add_child(replay_button)
+	replay_button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	replay_button.offset_left = -160
+	replay_button.offset_right = 160
+	replay_button.offset_top = -100
+	replay_button.offset_bottom = -30
+	replay_button.pressed.connect(replay_finale)
+	replay_button.hide()
+
+func replay_finale():
+	if finale == null or finale.active:
+		return
+	replay_button.hide()
+	clear_touch()
+	world.princess.move_animation(0.0)
+	finale.start()
 
 func clear_touch():
 	world.left = -1
@@ -129,6 +153,8 @@ func advance(dt: float):
 		return
 	if finale != null and finale.active:
 		finale.advance(dt)
+		if finale.complete:
+			replay_button.show()
 		return
 	if photo_view.visible:
 		return

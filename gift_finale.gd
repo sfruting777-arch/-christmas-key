@@ -81,6 +81,9 @@ func setup(w, slot: Vector3) -> bool:
 	return true
 
 func start():
+	age = 0.0
+	next_burst = 0
+	complete = false
 	camera_start = world.cam.global_transform
 	var player: Vector3 = world.princess.global_position
 	# Take the same angle as the player's approach, with enough room at the rim.
