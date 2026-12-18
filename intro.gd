@@ -1,5 +1,7 @@
 extends Node3D
 
+const SnowflakeJoystick = preload("res://snowflake_joystick.gd")
+
 const DOOR_Z = -17.5
 const ROOM_BACK = 5.8
 const ROOM_LENGTH = ROOM_BACK - DOOR_Z
@@ -249,12 +251,9 @@ func build_hud():
 	create_tween().tween_property(fade,"color:a",0.0,1.25)
 
 func draw_pad():
-	if opening:
+	if opening or left_touch < 0:
 		return
-	var p = stick_origin if left_touch>=0 else Vector2(165,hud.size.y-145)
-	hud.draw_circle(p,82,Color(0.04,0.06,0.09,0.35))
-	hud.draw_arc(p,80,0,TAU,64,Color("dcc59b"),2,true)
-	hud.draw_circle(p+stick*62,30,Color(1,0.94,0.83,0.82))
+	SnowflakeJoystick.paint(hud,stick_origin,stick)
 
 func near_door() -> bool:
 	return princess.position.distance_to(Vector3(0,0,DOOR_Z)) < OPEN_DISTANCE
