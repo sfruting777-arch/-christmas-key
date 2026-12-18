@@ -34,7 +34,7 @@ var snowflake_material: StandardMaterial3D
 var snowflake_halo: StandardMaterial3D
 var tile_players: Array[AudioStreamPlayer] = []
 var tile_step_index = 0
-const TILE_RATE = 32000
+const TileStepSamples = preload("res://tile_step_samples.gd")
 
 func _ready():
 	var world = WorldEnvironment.new()
@@ -652,14 +652,13 @@ func add_snowflake_halo(pos: Vector3):
 	door.add_child(node)
 	node.position=pos
 
-# Each heel strike is followed by a quieter sole contact and short stone-room
-# reflections, built into the sample so no global audio bus affects the forest.
+# Isolated real recordings, synchronized with the existing foot contact signal.
 func setup_tile_steps():
-	for variant in 5:
+	for variant in TileStepSamples.CLIPS.size():
 		var player = AudioStreamPlayer.new()
 		player.name = "TileStep%d" % variant
-		player.stream = tile_step_sound(variant)
-		player.volume_db = -9.5
+		player.stream = AudioStreamOggVorbis.load_from_buffer(Marshalls.base64_to_raw(TileStepSamples.CLIPS[variant]))
+		player.volume_db = -11.5
 		add_child(player)
 		tile_players.append(player)
 
@@ -667,54 +666,6 @@ func play_tile_step(_center: Vector3,_forward: Vector3):
 	if tile_players.is_empty():
 		return
 	var player = tile_players[tile_step_index % tile_players.size()]
-	player.pitch_scale = [1.0,0.97,1.04,0.99,1.02][tile_step_index % 5]
+	player.pitch_scale = [1.0,0.99,1.015,0.995,1.01][tile_step_index % 5]
 	player.play()
 	tile_step_index += 1
-
-func tile_step_sound(variant: int) -> AudioStreamWAV:
-	var source = RandomNumberGenerator.new()
-	source.seed = 72019+variant*97
-	var count = int(TILE_RATE*0.44)
-	var dry = PackedFloat32Array()
-	dry.resize(count)
-	var data = PackedByteArray()
-	data.resize(count*2)
-	var low = 0.0
-	var heel_pitch = 1.0+0.035*(variant-2)
-	var sole_delay = 0.054+variant*0.004
-	for i in count:
-		var t = float(i)/TILE_RATE
-		var noise = source.randf_range(-1.0,1.0)
-		low = lerpf(low,noise,0.18)
-		var high = noise-low
-		# Short hard heel contact: woody low body with several quickly damped
-		# high resonances and a textured transient rather than a sustained tone.
-		var heel = 0.34*high*exp(-t*360.0)
-		heel += 0.25*sin(TAU*760.0*heel_pitch*t)*exp(-t*86.0)
-		heel += 0.20*sin(TAU*1540.0*heel_pitch*t)*exp(-t*155.0)
-		heel += 0.12*sin(TAU*2470.0*heel_pitch*t)*exp(-t*236.0)
-		heel += 0.20*sin(TAU*245.0*heel_pitch*t)*exp(-t*70.0)
-		heel *= smoothstep(0.0,0.0008,t)
-		var u = t-sole_delay
-		var sole = 0.0
-		if u >= 0.0:
-			sole = (0.20*low+0.10*high+0.14*sin(TAU*430.0*u))*exp(-u*82.0)*smoothstep(0.0,0.0015,u)
-		dry[i] = heel+sole
-	# Several faint irregular reflections, rolled off to keep heels clear.
-	var delays = [int(TILE_RATE*0.035),int(TILE_RATE*0.071),int(TILE_RATE*0.116),int(TILE_RATE*0.161),int(TILE_RATE*0.231)]
-	var gains = [0.19,0.13,0.10,0.055,0.028]
-	var reflected = 0.0
-	for i in count:
-		var echo = 0.0
-		for j in delays.size():
-			if i>=delays[j]:
-				echo += dry[i-delays[j]]*gains[j]
-		reflected = lerpf(reflected,echo,0.28)
-		var sample = (dry[i]+reflected)*1.28*(1.0-smoothstep(0.34,0.44,float(i)/TILE_RATE))
-		data.encode_s16(i*2,int(clampf(sample,-0.92,0.92)*32767.0))
-	var clip = AudioStreamWAV.new()
-	clip.format = AudioStreamWAV.FORMAT_16_BITS
-	clip.mix_rate = TILE_RATE
-	clip.stereo = false
-	clip.data = data
-	return clip
