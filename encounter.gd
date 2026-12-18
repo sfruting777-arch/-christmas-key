@@ -1,5 +1,8 @@
 extends Node
 
+const KeyReactionSample = preload("res://princess_key_reaction_sample.gd")
+var key_reaction_voice: AudioStreamPlayer
+
 var world
 var chase
 var tracks
@@ -62,6 +65,13 @@ func setup(w,hud: Control):
 	laugh.max_distance = 18.0
 	laugh.volume_db = -8.0
 	mouse.add_child(laugh)
+	var reaction_stream := AudioStreamOggVorbis.load_from_buffer(Marshalls.base64_to_raw(KeyReactionSample.CLIP))
+	if reaction_stream != null:
+		key_reaction_voice = AudioStreamPlayer.new()
+		key_reaction_voice.name = "PrincessKeyReaction"
+		key_reaction_voice.stream = reaction_stream
+		key_reaction_voice.volume_db = -1.0
+		add_child(key_reaction_voice)
 	tracks = preload("res://mouse_tracks.gd").new()
 	tracks.name = "MouseTracks"
 	world.add_child(tracks)
@@ -174,6 +184,7 @@ func advance(dt: float):
 			key.rotation = Vector3.ZERO
 			flight_start = mouse.position
 			laugh.play()
+			play_key_reaction()
 			phase = 4
 			time = 0.0
 	elif phase == 4:
@@ -222,3 +233,9 @@ func advance(dt: float):
 			active = false
 			chase.begin()
 			world.hud.queue_redraw()
+
+func play_key_reaction():
+	# Start the delay only once the key has been transferred to the thief's grip.
+	await get_tree().create_timer(2.0, false).timeout
+	if is_instance_valid(key_reaction_voice):
+		key_reaction_voice.play()
