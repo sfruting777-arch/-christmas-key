@@ -3,6 +3,9 @@ extends Node3D
 const CENTER := Vector2(-23.55, 8.0)
 const RADIUS := 7.5
 const WALK_SPEED := 0.42
+# Continue around the back of the tree toward both edges of the clearing.
+const MIN_ANGLE := 1.78
+const MAX_ANGLE := 4.50
 var world
 var model: Node3D
 var animation: AnimationPlayer
@@ -39,6 +42,18 @@ func setup(w) -> bool:
 	animation.get_animation("fox_mon_xiaohuli_01_idle1").loop_mode = Animation.LOOP_NONE
 	animation.get_animation("fox_mon_xiaohuli_01_sit").loop_mode = Animation.LOOP_NONE
 	model.scale = Vector3.ONE * 0.73
+	# A very soft cool fill keeps white fur visible in evening shadow without
+	# adding a lamp or lighting the surrounding snow.
+	for mesh in model.find_children("*", "MeshInstance3D", true, false):
+		for surface in mesh.mesh.get_surface_count():
+			var original := mesh.get_active_material(surface) as BaseMaterial3D
+			if original == null:
+				continue
+			var fur := original.duplicate() as BaseMaterial3D
+			fur.emission_enabled = true
+			fur.emission = Color(0.26, 0.31, 0.38)
+			fur.emission_energy_multiplier = 0.22
+			mesh.set_surface_override_material(surface, fur)
 	place()
 	animation.play("dog_walk", 0.25)
 	animation.speed_scale = 0.72
@@ -62,11 +77,11 @@ func advance(dt: float, player: Vector3):
 	state_time += dt
 	if state == 0 or state == 2:
 		angle += direction * WALK_SPEED / RADIUS * dt
-		if angle > 4.02:
-			angle = 4.02
+		if angle > MAX_ANGLE:
+			angle = MAX_ANGLE
 			direction = -1.0
-		elif angle < 2.26:
-			angle = 2.26
+		elif angle < MIN_ANGLE:
+			angle = MIN_ANGLE
 			direction = 1.0
 		place()
 		var velocity := Vector2(-sin(angle), cos(angle)) * direction
