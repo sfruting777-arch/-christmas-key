@@ -3,7 +3,7 @@ extends Node3D
 const HOLD_TIME := 4.0
 const LIFT_TIME := 1.15
 const FLIGHT_TIME := 1.55
-const SHOW_TIME := 8.8
+const SHOW_TIME := 10.8
 const RETURN_TIME := 0.85
 const HELD_SCALE := 0.23
 const COLORS := [Color("#ffce62"), Color("#ff6881"), Color("#84dfff"), Color("#c793ff"), Color("#fff4c7")]
@@ -29,10 +29,12 @@ var next_burst := 0
 const RAYS := 88
 const TRAIL_POINTS := 12
 const BURST_LIFE := 3.5
-const SPARK_COUNT := 4 * RAYS * TRAIL_POINTS
+const SPARK_COUNT := 7 * RAYS * TRAIL_POINTS
 var fireworks: MultiMeshInstance3D
 var sparks_multimesh: MultiMesh
 var firework_data: Array[Vector3] = []
+var burst_visible := [false, false, false, false, false, false, false]
+var custom_firework_sound := false
 var flash_light: OmniLight3D
 var active := false
 var complete := false
@@ -74,7 +76,12 @@ func setup(w, slot: Vector3) -> bool:
 	canvas.draw.connect(draw_sparks)
 	create_fireworks()
 	sound = AudioStreamPlayer.new()
-	sound.stream = firework_sound()
+	var recording_path := "res://private_audio/fireworks_clean_v2.mp3"
+	if FileAccess.file_exists(recording_path):
+		sound.stream = AudioStreamMP3.load_from_file(recording_path)
+	custom_firework_sound = sound.stream != null
+	if not custom_firework_sound:
+		sound.stream = firework_sound()
 	sound.volume_db = -12.0
 	sound.max_polyphony = 3
 	add_child(sound)
@@ -84,6 +91,11 @@ func start():
 	age = 0.0
 	next_burst = 0
 	complete = false
+	sound.stop()
+	sound.pitch_scale = 1.0
+	burst_visible.fill(false)
+	for i in SPARK_COUNT:
+		sparks_multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO), Vector3.ZERO))
 	camera_start = world.cam.global_transform
 	var player: Vector3 = world.princess.global_position
 	# Take the same angle as the player's approach, with enough room at the rim.
@@ -103,7 +115,10 @@ func start():
 		Vector4(0.0, 0.0, 2.5, 5.0),
 		Vector4(0.85, -3.6, 1.5, 2.65),
 		Vector4(1.55, 3.6, 2.0, 2.65),
-		Vector4(3.05, 0.1, 2.7, 5.2),
+		Vector4(2.65, 0.1, 2.7, 5.2),
+		Vector4(3.75, -3.1, 2.0, 3.1),
+		Vector4(4.80, 3.0, 2.0, 3.1),
+		Vector4(6.05, 0.0, 2.6, 5.3),
 	])
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 28731
@@ -148,8 +163,13 @@ func advance(dt: float):
 		jar.hide()
 		update_fireworks(show_age)
 		while next_burst < burst_specs.size() and show_age >= burst_specs[next_burst].x:
-			sound.pitch_scale = 0.91 + float(next_burst % 4) * 0.09
-			sound.play()
+			if custom_firework_sound:
+				if next_burst == 0:
+					sound.pitch_scale = 1.0
+					sound.play()
+			else:
+				sound.pitch_scale = 0.91 + float(next_burst % 4) * 0.09
+				sound.play()
 			next_burst += 1
 		if show_age >= SHOW_TIME:
 			var back := smoothstep(0, RETURN_TIME, show_age - SHOW_TIME)
@@ -238,10 +258,16 @@ func update_fireworks(time: float):
 	for burst_index in burst_specs.size():
 		var spec := burst_specs[burst_index]
 		var t := time - spec.x
-		if t >= 0.0:
-			flash += exp(-t * 7.0)
+		if t < 0.0 or t >= BURST_LIFE:
+			if burst_visible[burst_index]:
+				for i in RAYS * TRAIL_POINTS:
+					sparks_multimesh.set_instance_transform(burst_index * RAYS * TRAIL_POINTS + i, Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO), Vector3.ZERO))
+				burst_visible[burst_index] = false
+			continue
+		burst_visible[burst_index] = true
+		flash += exp(-t * 7.0)
 		var burst_center := launch_end + sideways * spec.y + high * spec.z
-		var tint: Color = [Color("#ffd16b"), Color("#ff688e"), Color("#7bdfff"), Color("#ffd67d")][burst_index]
+		var tint: Color = [Color("#ffd16b"), Color("#ff688e"), Color("#7bdfff"), Color("#ffd67d"), Color("#ff81a4"), Color("#96dfff"), Color("#ffd46e")][burst_index]
 		for ray in RAYS:
 			var d := firework_data[burst_index * RAYS + ray]
 			for point in TRAIL_POINTS:
@@ -251,11 +277,11 @@ func update_fireworks(time: float):
 					sparks_multimesh.set_instance_transform(index, Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO), Vector3.ZERO))
 					continue
 				var travel := (1.0 - exp(-elapsed * 1.20)) * spec.w
-				var gravity := elapsed * elapsed * (0.48 if burst_index == 0 or burst_index == 3 else 0.28)
+				var gravity := elapsed * elapsed * (0.48 if burst_index == 0 or burst_index == 3 or burst_index == 6 else 0.28)
 				var p := burst_center + d * travel - Vector3.UP * gravity
 				# Each glowing quad spans the gap to its neighbour, forming an unbroken trail.
 				var earlier := maxf(0.0, elapsed - 0.10)
-				var previous := burst_center + d * ((1.0 - exp(-earlier * 1.20)) * spec.w) - Vector3.UP * earlier * earlier * (0.48 if burst_index == 0 or burst_index == 3 else 0.28)
+				var previous := burst_center + d * ((1.0 - exp(-earlier * 1.20)) * spec.w) - Vector3.UP * earlier * earlier * (0.48 if burst_index == 0 or burst_index == 3 or burst_index == 6 else 0.28)
 				var view_axis := camera_sky.basis.z
 				var trail := p - previous
 				trail -= view_axis * trail.dot(view_axis)
