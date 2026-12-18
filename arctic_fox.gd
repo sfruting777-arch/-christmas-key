@@ -13,7 +13,7 @@ var angle := 2.45
 var direction := 1.0
 var state := 0
 var state_time := 0.0
-var state_duration := 4.5
+var state_duration := 8.5
 var rng := RandomNumberGenerator.new()
 var active := false
 
@@ -90,8 +90,8 @@ func advance(dt: float, player: Vector3):
 		rotation.y = lerp_angle(rotation.y, atan2(velocity.x, velocity.y), 1.0 - exp(-4.0 * dt))
 	if state_time >= state_duration:
 		state_time = 0.0
-		state_duration = rng.randf_range(4.0, 5.0)
 		state = (state + 1) % 4
+		state_duration = 8.5 if state == 0 or state == 2 else rng.randf_range(4.0, 5.0)
 		var names := ["dog_walk", "fox_mon_xiaohuli_01_sit", "dog_walk", "fox_mon_xiaohuli_01_idle1"]
 		animation.speed_scale = 0.72 if state == 0 or state == 2 else 1.0
 		animation.play(names[state], 0.35)
