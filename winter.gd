@@ -230,7 +230,22 @@ func snowfall():
 
 var footsteps = preload("res://snow_steps.gd").new()
 
+var loading_complete := false
+var staged_loading := false
+var loading_slice_start := 0
+
+func loading_checkpoint(force := false):
+	if staged_loading and (force or Time.get_ticks_msec()-loading_slice_start >= 22):
+		await get_tree().process_frame
+		loading_slice_start = Time.get_ticks_msec()
+
 func _ready():
+	staged_loading = get_tree().root.has_node("WinterTransition")
+	if staged_loading:
+		set_process(false)
+		set_process_input(false)
+		loading_slice_start = Time.get_ticks_msec()
+		await loading_checkpoint(true)
 	add_child(footsteps)
 	rng.seed = 1912
 	var sky_mat = ShaderMaterial.new()
@@ -274,9 +289,13 @@ func _ready():
 			var d = point(x+0.5,z+0.5)
 			triangle(s,a,b,c,Color("f4f8ff"))
 			triangle(s,c,b,d,Color("f4f8ff"))
+		await loading_checkpoint()
+	await loading_checkpoint(true)
 	s.index()
+	await loading_checkpoint(true)
 	var land = MeshInstance3D.new()
 	land.mesh = finish(s)
+	await loading_checkpoint(true)
 	var shader = ShaderMaterial.new()
 	shader.shader = preload("res://snow.gdshader")
 	var powder = FastNoiseLite.new()
@@ -291,8 +310,12 @@ func _ready():
 	add_child(land)
 	var trees = {}
 	make_needles()
+	await loading_checkpoint(true)
 	snowfall()
-	var meshes = [fir(),fir(),fir()]
+	var meshes = []
+	for i in 3:
+		meshes.append(fir())
+		await loading_checkpoint(true)
 	var wind = ShaderMaterial.new()
 	wind.shader = preload("res://bough.gdshader")
 	wind.set_shader_parameter("needles_map",needles.albedo_texture)
@@ -305,6 +328,7 @@ func _ready():
 	var detail_builder=preload("res://near_fir.gd").new()
 	for i in 3:
 		detail_models.append(detail_builder.build(fir_specs[i],wind))
+		await loading_checkpoint(true)
 	var detailed=[]
 	var trunks = []
 	for i in range(-14,15):
@@ -339,21 +363,28 @@ func _ready():
 		holiday_tree(trunks)
 	else:
 		holiday_tree(trunks,0.23)
+	await loading_checkpoint(true)
 	batch(trunk,trunks)
 	for group in trees:
 		var near_path = group.x in [-1,0]
 		batch(nearby[group.y] if near_path else meshes[group.y],trees[group])
+		await loading_checkpoint()
 	for tree in detailed:
 		detail_tree(detail_models[tree[0]],nearby[tree[0]],tree[1])
 		detailed_tree_count+=1
+		await loading_checkpoint()
 	lanterns()
+	await loading_checkpoint(true)
 	forest_edges(nearby,trunk)
+	await loading_checkpoint(true)
 	for tree in detailed:
 		var pose=tree[1]
 		var cell=Vector3i(floori(pose.origin.x/16),tree[0],floori(pose.origin.z/16))
 		trees[cell].append(pose)
 	wildlife(trunks,trees,details)
+	await loading_checkpoint(true)
 	details.install(self)
+	await loading_checkpoint(true)
 	# Collect the forest collision obstacles.
 	for tr in trunks:
 		var foot = tr.origin-tr.basis.y*3.85
@@ -370,6 +401,7 @@ func _ready():
 	fawn.name = "Fawn"
 	add_child(fawn)
 	fawn.setup(self)
+	await loading_checkpoint(true)
 	for i in range(forest_start,get_child_count()):
 		if get_child(i) != flakes:
 			falls.forest_nodes.append(get_child(i))
@@ -379,6 +411,7 @@ func _ready():
 	princess.rotation.y = orbit_yaw + PI
 	add_child(princess)
 	princess_ready = princess.build()
+	await loading_checkpoint(true)
 	if princess_ready:
 		camera_target = princess.position + Vector3.UP*0.92
 		update_princess_camera(0.0)
@@ -407,6 +440,9 @@ func _ready():
 		add_child(encounter)
 		encounter.setup(self,hud)
 		falls.setup(self,nearby,trunk,shader)
+	loading_complete = true
+	if staged_loading:
+		set_process(true)
 
 func gift_controls_locked() -> bool:
 	return falls.entered and falls.glade.chest != null and falls.glade.chest.blocks_player()
