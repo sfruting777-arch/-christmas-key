@@ -5,6 +5,8 @@ const ROOM_BACK = 5.8
 const ROOM_LENGTH = ROOM_BACK - DOOR_Z
 const ROOM_CENTER = (ROOM_BACK + DOOR_Z) * 0.5
 const OPEN_DISTANCE = 1.65
+const SNOWFLAKE_CENTER = Vector3(0.715,1.92,0.078)
+const SNOWFLAKE_TOUCH_RADIUS = 0.37
 const WALK_LIMIT = DOOR_Z + 0.52
 const Princess = preload("res://princess.gd")
 
@@ -14,7 +16,6 @@ var door = Node3D.new()
 var doorway_light: OmniLight3D
 var hud = Control.new()
 var fade = ColorRect.new()
-var open_button = Button.new()
 var player_ready = false
 var opening = false
 var stick = Vector2.ZERO
@@ -206,7 +207,7 @@ func build_room():
 	snowflake_material.emission_enabled = true
 	snowflake_material.emission = Color("ffdda0")
 	snowflake_material.emission_energy_multiplier = 1.4
-	var center = Vector3(0.715,1.92,0.078)
+	var center = SNOWFLAKE_CENTER
 	for i in 6:
 		var a = i*TAU/6.0
 		var v = Vector3(sin(a),cos(a),0)
@@ -241,26 +242,6 @@ func build_hud():
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.draw.connect(draw_pad)
-	hud.add_child(open_button)
-	open_button.text = "Открыть дверь"
-	open_button.add_theme_font_size_override("font_size",25)
-	open_button.add_theme_color_override("font_color",Color("f6dba2"))
-	var panel = StyleBoxFlat.new()
-	panel.bg_color = Color(0.07,0.06,0.08,0.83)
-	panel.border_color = Color("b89958")
-	panel.set_border_width_all(1)
-	panel.set_corner_radius_all(12)
-	open_button.add_theme_stylebox_override("normal",panel)
-	open_button.add_theme_stylebox_override("hover",panel)
-	open_button.add_theme_stylebox_override("pressed",panel)
-	open_button.focus_mode = Control.FOCUS_NONE
-	open_button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	open_button.offset_left = -116
-	open_button.offset_right = 116
-	open_button.offset_top = -108
-	open_button.offset_bottom = -48
-	open_button.hide()
-	open_button.pressed.connect(open_door)
 	hud.add_child(fade)
 	fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -279,15 +260,11 @@ func near_door() -> bool:
 	return princess.position.distance_to(Vector3(0,0,DOOR_Z)) < OPEN_DISTANCE
 
 func _input(e):
-	if opening or not is_instance_valid(open_button):
-		return
-	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_E and near_door():
-		open_door()
-		get_viewport().set_input_as_handled()
+	if opening or not player_ready:
 		return
 	if e is InputEventScreenTouch:
 		if e.pressed:
-			if near_door() and (open_button.get_global_rect().has_point(e.position) or touches_door(e.position)):
+			if near_door() and touches_snowflake(e.position):
 				open_door()
 				get_viewport().set_input_as_handled()
 				return
@@ -311,18 +288,22 @@ func _input(e):
 			yaw=clampf(yaw-e.relative.x*0.004,-0.65,0.65)
 			pitch=clampf(pitch-e.relative.y*0.003,-0.40,0.12)
 	elif e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
-		if e.pressed and near_door() and touches_door(e.position):
+		if e.pressed and near_door() and touches_snowflake(e.position):
 			open_door()
 			get_viewport().set_input_as_handled()
 
-func touches_door(screen: Vector2) -> bool:
-	var center = Vector3(0,1.38,DOOR_Z)
-	if camera.is_position_behind(center):
+func touches_snowflake(screen: Vector2) -> bool:
+	# Intersect the screen ray with the actual door face in door-local space.
+	var start = door.to_local(camera.project_ray_origin(screen))
+	var end = door.to_local(camera.project_ray_origin(screen)+camera.project_ray_normal(screen))
+	var direction = end-start
+	if direction.z >= -0.00001:
 		return false
-	var p = camera.unproject_position(center)
-	var q = camera.unproject_position(center+Vector3(0.8,1.35,0))
-	var extent = (q-p).abs()+Vector2(24,24)
-	return Rect2(p-extent,extent*2).has_point(screen)
+	var distance = (SNOWFLAKE_CENTER.z-start.z)/direction.z
+	if distance <= 0.0:
+		return false
+	var point = start+direction*distance
+	return Vector2(point.x-SNOWFLAKE_CENTER.x,point.y-SNOWFLAKE_CENTER.y).length() <= SNOWFLAKE_TOUCH_RADIUS
 
 func setup_door_wind():
 	var stream = AudioStreamOggVorbis.load_from_buffer(Marshalls.base64_to_raw(DoorWindSample.CLIP))
@@ -388,7 +369,6 @@ func _process(dt):
 		princess.rotation.y=lerp_angle(princess.rotation.y,atan2(direction.x,direction.z),1.0-exp(-12.0*dt))
 	princess.move_animation(princess.position.distance_to(previous)/maxf(dt,0.001))
 	update_camera(dt)
-	open_button.visible = near_door()
 
 func update_camera(dt: float):
 	var target = princess.position+Vector3.UP*1.06
@@ -407,7 +387,6 @@ func open_door():
 	stick=Vector2.ZERO
 	left_touch=-1
 	right_touch=-1
-	open_button.hide()
 	hud.queue_redraw()
 	princess.move_animation(0.0)
 	princess.rotation.y=PI
