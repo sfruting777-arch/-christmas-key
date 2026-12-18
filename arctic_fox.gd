@@ -4,8 +4,8 @@ const CENTER := Vector2(-23.55, 8.0)
 const RADIUS := 7.5
 const WALK_SPEED := 0.42
 # Continue around the back of the tree toward both edges of the clearing.
-const MIN_ANGLE := 1.78
-const MAX_ANGLE := 4.50
+const MIN_ANGLE := 1.03
+const MAX_ANGLE := 5.25
 var world
 var model: Node3D
 var animation: AnimationPlayer
@@ -51,8 +51,9 @@ func setup(w) -> bool:
 				continue
 			var fur := original.duplicate() as BaseMaterial3D
 			fur.emission_enabled = true
-			fur.emission = Color(0.26, 0.31, 0.38)
-			fur.emission_energy_multiplier = 0.22
+			fur.emission = Color(0.65, 0.68, 0.72)
+			fur.emission_energy_multiplier = 0.48
+			fur.emission_texture = fur.albedo_texture
 			mesh.set_surface_override_material(surface, fur)
 	place()
 	animation.play("dog_walk", 0.25)

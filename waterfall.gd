@@ -359,7 +359,7 @@ func update_travel_door():
 		return
 	var anchor: Vector3
 	if entered:
-		anchor = world.point(-1.45, 16.6) + Vector3.UP * 1.05
+		anchor = world.point(-1.45, 16.6) + Vector3.UP * 2.25
 	else:
 		anchor = world.point(world.path_x(-42.0), -42.0) + Vector3.UP * 1.05
 	var hero: Vector3 = world.princess.global_position
