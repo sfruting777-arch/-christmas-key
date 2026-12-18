@@ -14,6 +14,7 @@ var daylight_blend := -1.0
 var evening_blend := -1.0
 var rustle := AudioStreamPlayer3D.new()
 var gates: Array[Node3D] = []
+var dancing_mice
 var grand_fir := preload("res://grand_fir.gd").new()
 var rng := RandomNumberGenerator.new()
 
@@ -120,6 +121,10 @@ func setup(falls, world, firs: Array, trunk: Mesh):
 	add_child(grand_fir)
 	grand_fir.position = world.point(CENTER.x,CENTER.y)
 	grand_fir.build(world,trunk,foliage)
+	dancing_mice = preload("res://dancing_mice.gd").new()
+	dancing_mice.name = "DancingMice"
+	add_child(dancing_mice)
+	dancing_mice.setup(world,CENTER)
 	world.feature_obstacles.append(Vector3(CENTER.x,TREE_CLEARANCE,CENTER.y))
 	rustle.position = world.point(-8.2,6.2)+Vector3.UP*1.7
 	rustle.stream = rustle_sound()
@@ -231,6 +236,8 @@ func advance(dt: float,player: Vector3):
 			gates[i].rotation = Vector3(side*(.087*sway+.045*fold),side*(1.69*fold+.075*sway),.039*sway)
 		opened = elapsed>=1.97
 	grand_fir.advance(dt,player)
+	if dancing_mice:
+		dancing_mice.advance(dt,player)
 
 func rustle_sound() -> AudioStreamWAV:
 	# Two soft, overlapping gusts with a little high-frequency needle noise.
