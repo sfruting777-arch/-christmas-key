@@ -10,8 +10,16 @@ func collision_center() -> Vector3:
 
 var bear: Node3D
 var clock := 0.0
+const GreetingSample = preload("res://princess_bear_greeting_sample.gd")
+var falls
+var greeting: AudioStreamPlayer
+var greeted := false
+var look_time := 0.0
+var sight_check := 0.0
+var den_faces := PackedVector3Array()
 
 func setup(world):
+ falls = world
  name = 'SleepyBearDen'
  position = Vector3(11.50,world.height_at(11.50,12.48),12.48)
  rotation.y = -1.56
@@ -59,6 +67,7 @@ func setup(world):
  shell.mesh = surface.commit()
  shell.material_override = snow
  add_child(shell)
+ den_faces.append_array(shell.mesh.get_faces())
  # Muted inner tunnel gives depth while keeping the entrance open.
  inside.cull_mode = BaseMaterial3D.CULL_DISABLED
  var tunnel_tool = SurfaceTool.new()
@@ -76,6 +85,7 @@ func setup(world):
  var tunnel=MeshInstance3D.new()
  tunnel.mesh=tunnel_tool.commit()
  add_child(tunnel)
+ den_faces.append_array(tunnel.mesh.get_faces())
  # Back wall closes the tunnel without leaving a floating black disc.
  var back = MeshInstance3D.new()
  var backmesh = SphereMesh.new()
@@ -121,6 +131,13 @@ func setup(world):
  bear.scale = Vector3.ONE*.529
  # Mesh bounds start at y=0, so the paws rest at the den floor.
  bear.position = Vector3(0,.02,-1.65)
+ var clip := AudioStreamOggVorbis.load_from_buffer(Marshalls.base64_to_raw(GreetingSample.CLIP))
+ if clip != null:
+  greeting = AudioStreamPlayer.new()
+  greeting.name = "PrincessBearGreeting"
+  greeting.stream = clip
+  greeting.volume_db = -1.0
+  add_child(greeting)
  return true
 
 func advance(dt: float):
@@ -134,3 +151,76 @@ func advance(dt: float):
  bear.position.z = lerpf(-1.70,.30,out)
  bear.position.y = .02 + .008*sin(clock*1.4)*out
  bear.rotation.z = .01*sin(clock*1.3)*out
+
+func _process(dt: float):
+ # A fresh visit can trigger the greeting again, but never in the forest.
+ if falls == null or not falls.entered:
+  greeted = false
+  look_time = 0.0
+  sight_check = 0.0
+  if is_instance_valid(greeting) and greeting.playing:
+   greeting.stop()
+  return
+ if greeted or not is_instance_valid(greeting) or not is_instance_valid(bear):
+  return
+ if falls.locked or falls.world.gift_controls_locked() or not is_visible_in_tree():
+  look_time = 0.0
+  sight_check = 0.0
+  return
+ # Throttle geometry checks to ten times per second.
+ sight_check += dt
+ if sight_check < 0.10:
+  return
+ var elapsed := sight_check
+ sight_check = 0.0
+ if bear_in_view(falls.world.cam, falls.world.princess.global_position):
+  look_time += minf(elapsed, 0.15)
+  if look_time >= 0.7:
+   greeted = true
+   greeting.play()
+ else:
+  look_time = 0.0
+
+func bear_in_view(camera: Camera3D, princess_position: Vector3) -> bool:
+ if not bear.is_visible_in_tree() or princess_position.distance_to(bear.global_position) > 6.0:
+  return false
+ var eye := camera.global_position
+ # The rear and sides of the snow mound obscure the bear in the den.
+ if to_local(eye).z < 0.31:
+  return false
+ var screen := camera.get_viewport().get_visible_rect().grow(-12.0)
+ for offset in [Vector3(0, 1.0, 0.75), Vector3(0.25, 0.8, 0.20), Vector3(-0.25, 0.8, 0.20)]:
+  var target: Vector3 = bear.to_global(offset)
+  if camera.is_position_behind(target) or not camera.is_position_in_frustum(target):
+   continue
+  if not screen.has_point(camera.unproject_position(target)):
+   continue
+  if clear_sight(eye, target):
+   return true
+ return false
+
+func clear_sight(eye: Vector3, target: Vector3) -> bool:
+ # Test the actual solid arch and tunnel triangles, not the den's wide
+ # movement-collision circle (which also covers the open entrance).
+ var local_eye := to_local(eye)
+ var local_target := to_local(target)
+ for i in range(0, den_faces.size(), 3):
+  if Geometry3D.segment_intersects_triangle(local_eye, local_target, den_faces[i], den_faces[i+1], den_faces[i+2]) != null:
+   return false
+ # The shore uses procedural terrain and instanced trees, without physics bodies.
+ var steps := maxi(2, ceili(eye.distance_to(target) / 0.25))
+ for i in range(1, steps):
+  var p := eye.lerp(target, float(i) / steps)
+  if p.y < falls.height_at(p.x, p.z) + 0.05:
+   return false
+ var a := Vector2(eye.x, eye.z)
+ var b := Vector2(target.x, target.z)
+ for tree in falls.trunks:
+  var trunk := Vector2(tree.x, tree.z)
+  var nearest := Geometry2D.get_closest_point_to_segment(trunk, a, b)
+  if nearest.distance_squared_to(trunk) < 0.36 * 0.36:
+   var t := clampf(a.distance_to(nearest) / maxf(a.distance_to(b), 0.001), 0.0, 1.0)
+   var y := lerpf(eye.y, target.y, t)
+   if y >= tree.y and y <= tree.y + 8.0:
+    return false
+ return true
