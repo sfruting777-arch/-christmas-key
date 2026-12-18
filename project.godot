@@ -1,7 +1,7 @@
 config_version=5
 [application]
 config/name="The Christmas Key 02"
-run/main_scene="res://Winter.tscn"
+run/main_scene="res://Intro.tscn"
 [display]
 window/size/viewport_width=1280
 window/size/viewport_height=720
