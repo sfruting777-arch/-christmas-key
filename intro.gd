@@ -35,6 +35,9 @@ var snowflake_halo: StandardMaterial3D
 var tile_players: Array[AudioStreamPlayer] = []
 var tile_step_index = 0
 const TileStepSamples = preload("res://tile_step_samples.gd")
+const DoorWindSample = preload("res://door_wind_sample.gd")
+var door_wind: AudioStreamPlayer3D
+var door_wind_gain = 0.0
 
 func _ready():
 	var world = WorldEnvironment.new()
@@ -62,6 +65,7 @@ func _ready():
 	camera.make_current()
 	update_camera(0.0)
 	build_hud()
+	setup_door_wind()
 
 func material(color: Color, roughness: float, metal: float = 0.0) -> StandardMaterial3D:
 	var mat = StandardMaterial3D.new()
@@ -319,7 +323,32 @@ func touches_door(screen: Vector2) -> bool:
 	var extent = (q-p).abs()+Vector2(24,24)
 	return Rect2(p-extent,extent*2).has_point(screen)
 
+func setup_door_wind():
+	var stream = AudioStreamOggVorbis.load_from_buffer(Marshalls.base64_to_raw(DoorWindSample.CLIP))
+	if stream == null:
+		return
+	stream.loop = true
+	door_wind = AudioStreamPlayer3D.new()
+	door_wind.name = "DoorWind"
+	door_wind.stream = stream
+	door_wind.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
+	door_wind.volume_db = -80.0
+	add_child(door_wind)
+	door_wind.position = Vector3(0,1.5,DOOR_Z-0.2)
+	door_wind.play()
+
+func update_door_wind(dt: float):
+	if not is_instance_valid(door_wind):
+		return
+	var distance = Vector2(princess.position.x,princess.position.z-DOOR_Z).length()
+	var proximity = 1.0-smoothstep(1.2,9.0,distance)
+	var opened = clampf(door.rotation.y/1.52,0.0,1.0)
+	var target = proximity*lerpf(0.40,0.78,opened)
+	door_wind_gain = lerpf(door_wind_gain,target,1.0-exp(-3.4*dt))
+	door_wind.volume_db = linear_to_db(maxf(door_wind_gain,0.0001))
+
 func _process(dt):
+	update_door_wind(dt)
 	candle_clock += dt
 	var pulse = 0.5+0.5*sin(candle_clock*TAU/3.2)
 	snowflake_material.emission_energy_multiplier=lerpf(0.75,2.25,pulse)
