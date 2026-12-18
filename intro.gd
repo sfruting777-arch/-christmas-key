@@ -29,6 +29,9 @@ var candle_lights: Array[OmniLight3D] = []
 var flames: Array[Node3D] = []
 var candle_clock = 0.0
 var guide_light: OmniLight3D
+var slit_glows: Array[MeshInstance3D] = []
+var snowflake_material: StandardMaterial3D
+var snowflake_halo: StandardMaterial3D
 
 func _ready():
 	var world = WorldEnvironment.new()
@@ -37,7 +40,7 @@ func _ready():
 	env.background_color = Color("11151d")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("979eb0")
-	env.ambient_light_energy = 0.13
+	env.ambient_light_energy = 0.055
 	world.environment = env
 	add_child(world)
 	build_room()
@@ -96,9 +99,9 @@ void fragment() {
 	ALBEDO = mix(vec3(0.078,0.069,0.060),vec3(0.15,0.13,0.115)*(0.70+0.42*grain+0.43*m),grout);
 	ROUGHNESS = mix(0.87,0.58,grout);
 	float distance_z = max(p.z+17.5,0.0);
-	float width = 0.7+distance_z*0.35;
-	float warmth = exp(-pow(p.x/width,2.0)*2.1)*exp(-distance_z*0.83);
-	EMISSION = vec3(0.32,0.13,0.025)*warmth*(0.7+0.3*m);
+	float width = 0.72+distance_z*0.29;
+	float warmth = exp(-pow(p.x/width,2.0)*2.1)*exp(-distance_z*0.58);
+	EMISSION = vec3(0.38,0.28,0.16)*warmth*(0.63+0.37*m);
 }
 """
 	var mat = ShaderMaterial.new()
@@ -140,11 +143,11 @@ func build_room():
 	var dark = material(Color("28242a"),0.9)
 	var brass = material(Color("b28b52"),0.35,0.62)
 	var timber = wood()
-	var glow = material(Color("ffe5a4"),0.6)
+	var glow = material(Color("fff6df"),0.6)
 	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	glow.emission_enabled = true
-	glow.emission = Color("ffc16a")
-	glow.emission_energy_multiplier = 2.5
+	glow.emission = Color("fff0c8")
+	glow.emission_energy_multiplier = 4.0
 	box(self,Vector3(8.4,0.16,ROOM_LENGTH+0.45),Vector3(0,-0.08,ROOM_CENTER),stone())
 	box(self,Vector3(8.5,0.22,ROOM_LENGTH+0.45),Vector3(0,4.7,ROOM_CENTER),dark)
 	for side in [-1.0,1.0]:
@@ -167,11 +170,18 @@ func build_room():
 		var block = box(self,Vector3(0.24,0.30,0.24),Vector3(cos(angle)*0.96,2.82+sin(angle)*0.78,DOOR_Z+0.025),trim)
 		block.rotation.z = angle - PI/2.0
 	box(self,Vector3(1.45,2.78,0.035),Vector3(0,1.415,DOOR_Z-0.26),glow)
-	box(self,Vector3(1.44,0.035,0.22),Vector3(0,0.025,DOOR_Z),glow)
+	# Both apertures are real illuminated gaps, behind the face of the wooden door.
+	box(self,Vector3(1.47,0.064,0.15),Vector3(0,0.033,DOOR_Z+0.005),glow)
+	box(self,Vector3(1.45,0.074,0.13),Vector3(0,2.778,DOOR_Z+0.005),glow)
+	add_slit_glow(0.055,Vector2(2.65,0.46),0.88)
+	add_slit_glow(2.778,Vector2(2.48,0.57),0.82)
+	# Local beams point out of the room-facing apertures, away from the door leaf.
+	add_slit_light(Vector3(0,0.11,DOOR_Z+0.18),Vector3(0,0.015,DOOR_Z+2.8),1.6,5.0,67.0)
+	add_slit_light(Vector3(0,2.79,DOOR_Z+0.18),Vector3(0,3.55,DOOR_Z+1.4),1.2,3.8,68.0)
 
 	add_child(door)
-	door.position = Vector3(-0.73,0.055,DOOR_Z+0.05)
-	box(door,Vector3(1.43,2.72,0.12),Vector3(0.715,1.36,0),timber)
+	door.position = Vector3(-0.73,0.075,DOOR_Z+0.05)
+	box(door,Vector3(1.43,2.66,0.12),Vector3(0.715,1.33,0),timber)
 	var moulding = material(Color("654124"),0.59)
 	for y in [0.61,1.83]:
 		var h = 0.94 if y<1.0 else 1.28
@@ -180,21 +190,31 @@ func build_room():
 			box(door,Vector3(1.13,0.055,0.035),Vector3(0.715,y+side*h/2.0,0.078),moulding)
 	box(door,Vector3(0.07,0.28,0.045),Vector3(1.26,1.01,0.10),brass)
 	box(door,Vector3(0.18,0.045,0.08),Vector3(1.19,1.05,0.14),brass)
-	# Engraved snowflake, restrained gold detail in the upper panel.
+	# Six branching arms keep the symbol recognizably a snowflake from afar.
+	snowflake_material = material(Color("deb66b"),0.48,0.22)
+	snowflake_material.emission_enabled = true
+	snowflake_material.emission = Color("ffdda0")
+	snowflake_material.emission_energy_multiplier = 1.4
+	var center = Vector3(0.715,1.92,0.078)
 	for i in 6:
 		var a = i*TAU/6.0
-		var spoke = box(door,Vector3(0.018,0.31,0.008),Vector3(0.715,1.92,0.067)+Vector3(sin(a),cos(a),0)*0.145,brass)
+		var v = Vector3(sin(a),cos(a),0)
+		var spoke = box(door,Vector3(0.024,0.31,0.012),center+v*0.15,snowflake_material)
 		spoke.rotation.z = -a
-		for side in [-1.0,1.0]:
-			var theta = a+side*0.82
-			var tip = Vector3(0.715,1.92,0.067)+Vector3(sin(a),cos(a),0)*0.25
-			var branch = box(door,Vector3(0.012,0.11,0.008),tip-Vector3(sin(theta),cos(theta),0)*0.05,brass)
-			branch.rotation.z=-theta
+		spoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for joint in [0.13,0.22]:
+			for side in [-1.0,1.0]:
+				var theta = a+side*0.86
+				var twig_direction = Vector3(sin(theta),cos(theta),0)
+				var length_m = 0.098 if joint>0.15 else 0.073
+				var branch = box(door,Vector3(0.016,length_m,0.012),center+v*joint+twig_direction*length_m*0.5,snowflake_material)
+				branch.rotation.z=-theta
+				branch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_snowflake_halo(center+Vector3(0,0,0.012))
 
-	doorway_light = lamp(Vector3(0,0.35,DOOR_Z+0.25),Color("ffbf75"),1.25,4.5)
-	lamp(Vector3(0,2.85,DOOR_Z+1.8),Color("d9b58f"),0.30,5.1,true)
-	lamp(Vector3(-1.5,3.4,1.0),Color("a3b5da"),0.30,6.5,true)
-	guide_light = lamp(Vector3(0,2.6,0.5),Color("a3b5da"),0.18,4.8)
+	doorway_light = lamp(Vector3(0,1.4,DOOR_Z-0.15),Color("fff0ce"),0.0,5.5)
+	# Barely visible fill keeps the silhouette readable between the candle pools.
+	guide_light = lamp(Vector3(0,2.6,0.5),Color("a3b5da"),0.045,4.8)
 	build_table(Vector3(-3.14,0,-4.0),-1.0)
 	build_table(Vector3(3.14,0,-11.2),1.0)
 	for side in [-1.0,1.0]:
@@ -295,6 +315,9 @@ func touches_door(screen: Vector2) -> bool:
 
 func _process(dt):
 	candle_clock += dt
+	var pulse = 0.5+0.5*sin(candle_clock*TAU/3.2)
+	snowflake_material.emission_energy_multiplier=lerpf(0.75,2.25,pulse)
+	snowflake_halo.albedo_color.a=lerpf(0.075,0.20,pulse)
 	for i in candle_lights.size():
 		var flutter = sin(candle_clock*12.1+i*2.3)*0.035 + sin(candle_clock*5.7+i*1.8)*0.045
 		candle_lights[i].light_energy = 0.96 + flutter
@@ -351,6 +374,8 @@ func open_door():
 	var t = create_tween().set_parallel(true)
 	t.tween_property(door,"rotation:y",1.52,1.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	t.tween_property(doorway_light,"light_energy",5.0,1.2)
+	for mesh in slit_glows:
+		t.tween_property(mesh.material_override,"shader_parameter/strength",0.0,0.75)
 	await t.finished
 	princess.move_animation(Princess.WALK_SPEED)
 	var step = create_tween().set_parallel(true)
@@ -363,7 +388,9 @@ func open_door():
 		opening = false
 		fade.color.a=0.0
 		door.rotation.y=0.0
-		doorway_light.light_energy=1.25
+		doorway_light.light_energy=0.0
+		for i in slit_glows.size():
+			slit_glows[i].material_override.set_shader_parameter("strength",[0.88,0.82][i])
 		princess.position=Vector3(0,0,WALK_LIMIT)
 
 func old_wall() -> ShaderMaterial:
@@ -549,3 +576,68 @@ func cobweb(origin: Vector3, side: float):
 	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
 	node.position=origin
+
+func add_slit_light(pos: Vector3, aim: Vector3, energy: float, reach: float, angle: float):
+	var light=SpotLight3D.new()
+	light.light_color=Color("fff0cc")
+	light.light_energy=energy
+	light.spot_range=reach
+	light.spot_angle=angle
+	light.spot_attenuation=1.5
+	add_child(light)
+	light.position=pos
+	light.look_at(aim,Vector3.UP)
+
+func add_slit_glow(y: float, size: Vector2, strength: float):
+	# A soft rectangular bloom; works in the mobile renderer without post-processing.
+	var shader=Shader.new()
+	shader.code="""
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+uniform float strength = 0.8;
+void fragment() {
+	vec2 d=abs(UV-vec2(0.5));
+	float side=exp(-pow(max(0.0,d.x-0.27)*11.5,2.0));
+	float thin=exp(-pow(d.y*18.0,2.0));
+	float soft=exp(-pow(d.y*5.5,2.0));
+	float edge=(1.0-smoothstep(0.40,0.5,d.x))*(1.0-smoothstep(0.39,0.5,d.y));
+	ALBEDO=vec3(1.0,0.82,0.52);
+	ALPHA=strength*side*edge*(thin*0.56+soft*0.30);
+}
+"""
+	var mat=ShaderMaterial.new()
+	mat.shader=shader
+	mat.set_shader_parameter("strength",strength)
+	var shape=QuadMesh.new()
+	shape.size=size
+	var mesh=MeshInstance3D.new()
+	mesh.mesh=shape
+	mesh.material_override=mat
+	mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mesh)
+	mesh.position=Vector3(0,y,DOOR_Z+0.145)
+	slit_glows.append(mesh)
+
+
+func add_snowflake_halo(pos: Vector3):
+	var tex=GradientTexture2D.new()
+	tex.fill=GradientTexture2D.FILL_RADIAL
+	tex.fill_from=Vector2(0.5,0.5)
+	tex.fill_to=Vector2(1.0,0.5)
+	tex.gradient=Gradient.new()
+	tex.gradient.offsets=PackedFloat32Array([0.0,0.35,0.75,1.0])
+	tex.gradient.colors=PackedColorArray([Color(1.0,0.75,0.32,0.65),Color(1.0,0.65,0.22,0.35),Color(1.0,0.5,0.15,0.04),Color(1.0,0.5,0.15,0.0)])
+	snowflake_halo=StandardMaterial3D.new()
+	snowflake_halo.albedo_texture=tex
+	snowflake_halo.albedo_color=Color(1,1,1,0.12)
+	snowflake_halo.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	snowflake_halo.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	snowflake_halo.blend_mode=BaseMaterial3D.BLEND_MODE_ADD
+	var quad=QuadMesh.new()
+	quad.size=Vector2(0.91,0.91)
+	var node=MeshInstance3D.new()
+	node.mesh=quad
+	node.material_override=snowflake_halo
+	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	door.add_child(node)
+	node.position=pos
