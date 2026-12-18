@@ -1,5 +1,7 @@
 extends Node3D
 
+const SnowflakeJoystick = preload("res://snowflake_joystick.gd")
+
 var cam = Camera3D.new()
 var sun = DirectionalLight3D.new()
 var hud = Control.new()
@@ -448,12 +450,9 @@ func gift_controls_locked() -> bool:
 	return falls.entered and falls.glade.chest != null and falls.glade.chest.blocks_player()
 
 func draw_pad():
-	if falls.locked or gift_controls_locked() or (encounter != null and encounter.active):
+	if left < 0 or falls.locked or gift_controls_locked() or (encounter != null and encounter.active):
 		return
-	var p = base if left >= 0 else Vector2(165,hud.size.y-145)
-	hud.draw_circle(p,82,Color(0.04,0.1,0.2,0.32))
-	hud.draw_arc(p,80,0,TAU,64,Color("ecd5a4"),2,true)
-	hud.draw_circle(p+stick*62,30,Color(1,0.94,0.83,0.82))
+	SnowflakeJoystick.paint(hud,base,stick)
 
 func _input(e):
 	if e is InputEventScreenTouch and e.pressed and falls.entered and falls.glade.chest != null:
