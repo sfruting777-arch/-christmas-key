@@ -407,6 +407,10 @@ func _ready():
 	add_child(fawn)
 	fawn.setup(self)
 	await loading_checkpoint(true)
+	var forest_ambience = preload("res://forest_ambience.gd").new()
+	forest_ambience.name = "ForestAmbience"
+	add_child(forest_ambience)
+	forest_ambience.setup(self)
 	for i in range(forest_start,get_child_count()):
 		if get_child(i) != flakes:
 			falls.forest_nodes.append(get_child(i))
