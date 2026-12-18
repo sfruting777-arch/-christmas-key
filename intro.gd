@@ -36,6 +36,7 @@ var tile_players: Array[AudioStreamPlayer] = []
 var tile_step_index = 0
 const TileStepSamples = preload("res://tile_step_samples.gd")
 const DoorWindSample = preload("res://door_wind_sample.gd")
+const WinterTransition = preload("res://winter_transition.gd")
 var door_wind: AudioStreamPlayer3D
 var door_wind_gain = 0.0
 
@@ -338,7 +339,7 @@ func setup_door_wind():
 	door_wind.play()
 
 func update_door_wind(dt: float):
-	if not is_instance_valid(door_wind):
+	if not is_instance_valid(door_wind) or not door_wind.playing:
 		return
 	var distance = Vector2(princess.position.x,princess.position.z-DOOR_Z).length()
 	var proximity = 1.0-smoothstep(1.2,9.0,distance)
@@ -421,16 +422,20 @@ func open_door():
 	step.tween_property(princess,"position",Vector3(0,0,DOOR_Z-0.12),1.05)
 	step.tween_property(fade,"color",Color(0.97,0.88,0.72,1),0.84).set_delay(0.21)
 	await step.finished
-	var result = get_tree().change_scene_to_file("res://Winter.tscn")
-	if result != OK:
-		push_error("Winter scene could not be loaded: %s" % result)
-		opening = false
-		fade.color.a=0.0
-		door.rotation.y=0.0
-		doorway_light.light_energy=0.0
-		for i in slit_glows.size():
-			slit_glows[i].material_override.set_shader_parameter("strength",[0.88,0.82][i])
-		princess.position=Vector3(0,0,WALK_LIMIT)
+	var transition = WinterTransition.new()
+	transition.name = "WinterTransition"
+	get_tree().root.add_child(transition)
+	transition.run(self)
+
+func recover_door(result: int):
+	push_error("Winter scene could not be loaded: %s" % result)
+	opening = false
+	fade.color.a=0.0
+	door.rotation.y=0.0
+	doorway_light.light_energy=0.0
+	for i in slit_glows.size():
+		slit_glows[i].material_override.set_shader_parameter("strength",[0.88,0.82][i])
+	princess.position=Vector3(0,0,WALK_LIMIT)
 
 func old_wall() -> ShaderMaterial:
 	var shader = Shader.new()
