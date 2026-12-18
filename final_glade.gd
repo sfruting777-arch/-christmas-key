@@ -14,6 +14,7 @@ var daylight_blend := -1.0
 var evening_blend := -1.0
 var rustle := AudioStreamPlayer3D.new()
 var gates: Array[Node3D] = []
+var chest
 var dancing_mice
 var grand_fir := preload("res://grand_fir.gd").new()
 var rng := RandomNumberGenerator.new()
@@ -121,6 +122,14 @@ func setup(falls, world, firs: Array, trunk: Mesh):
 	add_child(grand_fir)
 	grand_fir.position = world.point(CENTER.x,CENTER.y)
 	grand_fir.build(world,trunk,foliage)
+	chest = preload('res://gift_chest.gd').new()
+	add_child(chest)
+	chest.position = world.point(CENTER.x+4.45,CENTER.y)
+	chest.rotation.y = PI*.5
+	chest.scale = Vector3.ONE*1.35
+	if not chest.setup(world):
+		chest.queue_free()
+		chest = null
 	dancing_mice = preload("res://dancing_mice.gd").new()
 	dancing_mice.name = "DancingMice"
 	add_child(dancing_mice)
@@ -236,6 +245,8 @@ func advance(dt: float,player: Vector3):
 			gates[i].rotation = Vector3(side*(.087*sway+.045*fold),side*(1.69*fold+.075*sway),.039*sway)
 		opened = elapsed>=1.97
 	grand_fir.advance(dt,player)
+	if chest:
+		chest.advance(dt)
 	if dancing_mice:
 		dancing_mice.advance(dt,player)
 

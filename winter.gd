@@ -417,6 +417,9 @@ func draw_pad():
 func _input(e):
 	if speed_panel != null and speed_panel.captures(e):
 		return
+	if falls.entered and falls.glade.chest != null and e is InputEventScreenTouch and e.pressed:
+		if falls.glade.chest.captures(e.position):
+			return
 	if encounter != null:
 		if falls.locked or encounter.active:
 			return
@@ -489,7 +492,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   85      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   86      %d FPS" % Engine.get_frames_per_second()
 
 
 func update_princess(move: Vector2,dt: float):
