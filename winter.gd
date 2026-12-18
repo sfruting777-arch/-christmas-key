@@ -420,6 +420,8 @@ func draw_pad():
 func _input(e):
 	if gift_controls_locked():
 		return
+	if e is InputEventScreenTouch and e.pressed and falls.door_captures(e.position):
+		return
 	if speed_panel != null and speed_panel.captures(e):
 		return
 	if falls.entered and falls.glade.chest != null and e is InputEventScreenTouch and e.pressed:
@@ -457,6 +459,8 @@ func _input(e):
 				cam.rotation.x = clamp(cam.rotation.x-e.relative.y*0.004,-1.2,1.2)
 
 func _process(dt):
+	if falls.travel_door != null:
+		falls.update_travel_door()
 	if falls.entered:
 		falls.advance_life(dt)
 	if speed_panel != null:
@@ -478,7 +482,7 @@ func _process(dt):
 				falls.near_mouse(dt)
 			elif encounter != null:
 				encounter.after_player(dt)
-				if encounter.chase != null and encounter.chase.arrived:
+				if encounter.chase != null and encounter.chase.arrived and not falls.visited_shore:
 					falls.begin()
 	else:
 		var p = cam.position+Vector3(move.x,0,move.y).rotated(Vector3.UP,cam.rotation.y)*dt*5

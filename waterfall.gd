@@ -29,6 +29,22 @@ var reveal_high: Transform3D
 var penguin
 var bear_den
 var bullfinch
+var travel_door: Button
+var visited_shore := false
+var forest_visibility := {}
+var forest_processing := {}
+var forest_audio_paused := {}
+var shore_nodes: Array[Node] = []
+var forest_obstacles: Array[Vector3] = []
+var forest_features: Array[Vector3] = []
+var shore_obstacles: Array[Vector3] = []
+var shore_features: Array[Vector3] = []
+var forest_environment: Environment
+var shore_environment: Environment
+var forest_sun_rotation: Vector3
+var shore_sun_rotation: Vector3
+var forest_sun_energy := 1.0
+var shore_sun_energy := 1.0
 
 func setup(w,firs: Array,trunk: Mesh,snow: ShaderMaterial):
 	world = w
@@ -39,6 +55,11 @@ func setup(w,firs: Array,trunk: Mesh,snow: ShaderMaterial):
 	veil.hide()
 	world.hud.add_child(veil)
 	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	travel_door = preload("res://travel_door.gd").new()
+	travel_door.name = "ReturnDoor"
+	world.hud.add_child(travel_door)
+	travel_door.hide()
+	travel_door.pressed.connect(switch_location)
 
 func lock_controls():
 	clock = 0.0
@@ -69,10 +90,26 @@ func arrive():
 		passage.cleanup()
 		passage.queue_free()
 		passage = null
+	# Keep the first location so the player can travel back without restarting.
+	forest_obstacles.assign(world.player_obstacles)
+	forest_features.assign(world.feature_obstacles)
+	forest_environment = world.cam.environment.duplicate(true)
+	forest_sun_rotation = world.sun.rotation_degrees
+	forest_sun_energy = world.sun.light_energy
 	for prop in forest_nodes:
+		forest_processing[prop] = prop.process_mode
+		var sounds: Array[Node] = [prop]
+		sounds.append_array(prop.find_children("*", "AudioStreamPlayer", true, false))
+		sounds.append_array(prop.find_children("*", "AudioStreamPlayer3D", true, false))
+		for audio in sounds:
+			if audio is AudioStreamPlayer or audio is AudioStreamPlayer3D:
+				forest_audio_paused[audio] = audio.stream_paused
+				audio.stream_paused = true
+		if prop is Node3D:
+			forest_visibility[prop] = prop.visible
+			prop.hide()
 		prop.process_mode = Node.PROCESS_MODE_DISABLED
-		prop.queue_free()
-	forest_nodes.clear()
+	var old_world_children: Array = world.get_children()
 	world.encounter.tracks.hide()
 	world.princess_tracks.advance(5.0)
 	entered = true
@@ -105,6 +142,10 @@ func arrive():
 			Vector2(8.8,5.05),Vector2(-8.54,4.34),Vector2(-5.48,13.16),Vector2(3.24,13.83)]:
 		berries.rowan(world.point(p.x,p.y))
 	berries.commit_to(world)
+	for child in world.get_children():
+		if child not in old_world_children:
+			shore_nodes.append(child)
+	visited_shore = true
 	world.sun.rotation_degrees = Vector3(-32,-85,0)
 	world.cam.environment.fog_depth_begin = 12.0
 	world.cam.environment.fog_depth_end = 53.0
@@ -311,6 +352,101 @@ func water_sound() -> AudioStreamWAV:
 	clip.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	clip.loop_end = count
 	return clip
+
+func update_travel_door():
+	if not visited_shore or locked or (entered and world.gift_controls_locked()):
+		travel_door.hide()
+		return
+	var anchor: Vector3
+	if entered:
+		anchor = world.point(-1.45, 16.6) + Vector3.UP * 1.05
+	else:
+		anchor = world.point(world.path_x(-42.0), -42.0) + Vector3.UP * 1.05
+	var hero: Vector3 = world.princess.global_position
+	if Vector2(hero.x - anchor.x, hero.z - anchor.z).length() > 6.0 or world.cam.is_position_behind(anchor):
+		travel_door.hide()
+		return
+	var screen: Vector2 = world.cam.unproject_position(anchor)
+	travel_door.visible = Rect2(Vector2.ZERO, world.hud.size).grow(-travel_door.size.x * 0.45).has_point(screen)
+	if travel_door.visible:
+		travel_door.position = screen - travel_door.size * 0.5
+
+func door_captures(p: Vector2) -> bool:
+	return travel_door != null and travel_door.visible and travel_door.get_global_rect().has_point(p)
+
+func switch_location():
+	if not visited_shore or locked:
+		return
+	lock_controls()
+	travel_door.hide()
+	world.princess_tracks.advance(5.0)
+	if entered:
+		shore_obstacles.assign(world.player_obstacles)
+		shore_features.assign(world.feature_obstacles)
+		shore_environment = world.cam.environment.duplicate(true)
+		shore_sun_rotation = world.sun.rotation_degrees
+		shore_sun_energy = world.sun.light_energy
+		hide()
+		for node in shore_nodes:
+			if node is Node3D:
+				node.hide()
+			node.process_mode = Node.PROCESS_MODE_DISABLED
+		if rush != null:
+			rush.stream_paused = true
+		glade.glade_music.stream_paused = true
+		if glade.chest != null:
+			glade.chest.marker.hide()
+			glade.chest.replay_button.hide()
+		world.encounter.mouse.hide()
+		entered = false
+		phase = Phase.FOREST
+		for node in forest_nodes:
+			node.process_mode = forest_processing.get(node, Node.PROCESS_MODE_INHERIT)
+			if node is Node3D:
+				node.visible = forest_visibility.get(node, true)
+		for audio in forest_audio_paused:
+			if is_instance_valid(audio):
+				audio.stream_paused = forest_audio_paused[audio]
+		world.player_obstacles.assign(forest_obstacles)
+		world.feature_obstacles.assign(forest_features)
+		world.cam.environment = forest_environment
+		world.sun.rotation_degrees = forest_sun_rotation
+		world.sun.light_energy = forest_sun_energy
+		world.princess.position = world.point(world.path_x(-39.0), -39.0)
+		world.orbit_yaw = PI
+	else:
+		for node in forest_nodes:
+			if node is Node3D:
+				node.hide()
+			node.process_mode = Node.PROCESS_MODE_DISABLED
+		for audio in forest_audio_paused:
+			if is_instance_valid(audio):
+				audio.stream_paused = true
+		entered = true
+		phase = Phase.SHORE
+		show()
+		for node in shore_nodes:
+			if node is Node3D:
+				node.show()
+			node.process_mode = Node.PROCESS_MODE_INHERIT
+		world.player_obstacles.assign(shore_obstacles)
+		world.feature_obstacles.assign(shore_features)
+		world.cam.environment = shore_environment
+		world.sun.rotation_degrees = shore_sun_rotation
+		world.sun.light_energy = shore_sun_energy
+		if rush != null:
+			rush.stream_paused = false
+		if not recovered:
+			world.encounter.mouse.show()
+		if glade.chest != null and glade.chest.finale != null and glade.chest.finale.complete:
+			glade.chest.replay_button.show()
+		world.princess.position = world.point(-1.45, 14.6)
+		world.orbit_yaw = -0.065
+	world.orbit_pitch = -0.245
+	world.princess.rotation.y = PI + world.orbit_yaw
+	world.update_princess_camera(0.0)
+	locked = false
+	world.hud.queue_redraw()
 
 func advance_life(dt: float):
 	# The waterfall stays audible on its side of the trail and fades out
