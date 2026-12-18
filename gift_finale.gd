@@ -26,8 +26,8 @@ var high: Vector3
 var burst_specs: Array[Vector4] = []
 var sparks: Array[Vector3] = []
 var next_burst := 0
-const RAYS := 72
-const TRAIL_POINTS := 12
+const RAYS := 112
+const TRAIL_POINTS := 14
 const BURST_LIFE := 3.5
 const SPARK_COUNT := 7 * RAYS * TRAIL_POINTS
 var fireworks: MultiMeshInstance3D
@@ -274,7 +274,7 @@ func update_fireworks(time: float):
 			var d := firework_data[burst_index * RAYS + ray]
 			for point in TRAIL_POINTS:
 				var index := (burst_index * RAYS + ray) * TRAIL_POINTS + point
-				var elapsed := t - float(point) * 0.10
+				var elapsed := t - float(point) * 0.08
 				if elapsed <= 0.0 or t >= BURST_LIFE or elapsed >= BURST_LIFE:
 					sparks_multimesh.set_instance_transform(index, Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO), Vector3.ZERO))
 					continue
@@ -282,7 +282,7 @@ func update_fireworks(time: float):
 				var gravity := elapsed * elapsed * (0.48 if burst_index == 0 or burst_index == 3 or burst_index == 6 else 0.28)
 				var p := burst_center + d * travel - Vector3.UP * gravity
 				# Each glowing quad spans the gap to its neighbour, forming an unbroken trail.
-				var earlier := maxf(0.0, elapsed - 0.10)
+				var earlier := maxf(0.0, elapsed - 0.08)
 				var previous := burst_center + d * ((1.0 - exp(-earlier * 1.20)) * spec.w) - Vector3.UP * earlier * earlier * (0.48 if burst_index == 0 or burst_index == 3 or burst_index == 6 else 0.28)
 				var view_axis := camera_sky.basis.z
 				var trail := p - previous
@@ -293,7 +293,7 @@ func update_fireworks(time: float):
 				var tail_fade := pow(1.0 - float(point) / TRAIL_POINTS, 1.15)
 				var fade := 1.0 - smoothstep(1.8, BURST_LIFE, t)
 				var shimmer := 0.76 + 0.24 * sin(t * 21.0 + ray * 2.13 + point * 1.6)
-				var width := 0.10 + 0.10 * tail_fade
+				var width := 0.11 + 0.11 * tail_fade
 				var basis := Basis(across * width, along * (length * 1.5 + 0.08), view_axis)
 				sparks_multimesh.set_instance_transform(index, Transform3D(basis, (p + previous) * 0.5))
 				sparks_multimesh.set_instance_color(index, Color(tint, fade * shimmer * tail_fade))
