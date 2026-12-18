@@ -39,6 +39,9 @@ var tile_players: Array[AudioStreamPlayer] = []
 var tile_step_index = 0
 const TileStepSamples = preload("res://tile_step_samples.gd")
 const PrincessIntroSample = preload("res://princess_intro_sample.gd")
+const MouseIntroSample = preload("res://mouse_intro_sample.gd")
+var mouse_intro_voice: AudioStreamPlayer
+var mouse_intro_started := false
 var intro_voice: AudioStreamPlayer
 var intro_voice_started := false
 const DoorWindSample = preload("res://door_wind_sample.gd")
@@ -318,10 +321,28 @@ func setup_intro_voice():
 	intro_voice.stream = stream
 	intro_voice.volume_db = -1.0
 	add_child(intro_voice)
+	setup_mouse_intro_voice()
+	intro_voice.finished.connect(on_princess_intro_finished,CONNECT_ONE_SHOT)
 	await get_tree().create_timer(3.0,false).timeout
 	if not opening and is_instance_valid(intro_voice) and not intro_voice_started:
 		intro_voice_started = true
 		intro_voice.play()
+
+func setup_mouse_intro_voice():
+	var stream = AudioStreamOggVorbis.load_from_buffer(Marshalls.base64_to_raw(MouseIntroSample.CLIP))
+	if stream == null:
+		return
+	mouse_intro_voice = AudioStreamPlayer.new()
+	mouse_intro_voice.name = "MouseIntroVoice"
+	mouse_intro_voice.stream = stream
+	mouse_intro_voice.volume_db = -3.0
+	add_child(mouse_intro_voice)
+
+func on_princess_intro_finished():
+	await get_tree().create_timer(2.0,false).timeout
+	if not opening and is_instance_valid(mouse_intro_voice) and not mouse_intro_started:
+		mouse_intro_started = true
+		mouse_intro_voice.play()
 
 func setup_door_wind():
 	var stream = AudioStreamOggVorbis.load_from_buffer(Marshalls.base64_to_raw(DoorWindSample.CLIP))
