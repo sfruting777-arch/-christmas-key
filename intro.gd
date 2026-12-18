@@ -32,6 +32,9 @@ var guide_light: OmniLight3D
 var slit_glows: Array[MeshInstance3D] = []
 var snowflake_material: StandardMaterial3D
 var snowflake_halo: StandardMaterial3D
+var tile_players: Array[AudioStreamPlayer] = []
+var tile_step_index = 0
+const TILE_RATE = 32000
 
 func _ready():
 	var world = WorldEnvironment.new()
@@ -48,6 +51,9 @@ func _ready():
 	princess.rotation.y = PI
 	add_child(princess)
 	player_ready = princess.build()
+	if player_ready:
+		setup_tile_steps()
+		princess.foot_contact.connect(play_tile_step)
 	if is_instance_valid(princess.breath):
 		princess.breath.hide()
 	camera.fov = 66.0
@@ -324,7 +330,11 @@ func _process(dt):
 	for i in flames.size():
 		var flicker = sin(candle_clock*15.0+i*2.7)*0.065 + sin(candle_clock*9.7+i*0.9)*0.055
 		flames[i].scale = Vector3(1.0-flicker*0.4,1.0+flicker,1.0-flicker*0.4)
-	if opening or not player_ready:
+	if opening:
+		if player_ready and princess.walking:
+			princess.check_foot_contacts()
+		return
+	if not player_ready:
 		return
 	var move = (stick+Input.get_vector("ui_left","ui_right","ui_up","ui_down")).limit_length()
 	var direction = Vector3(move.x,0,move.y).rotated(Vector3.UP,yaw)
@@ -641,3 +651,70 @@ func add_snowflake_halo(pos: Vector3):
 	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	door.add_child(node)
 	node.position=pos
+
+# Each heel strike is followed by a quieter sole contact and short stone-room
+# reflections, built into the sample so no global audio bus affects the forest.
+func setup_tile_steps():
+	for variant in 5:
+		var player = AudioStreamPlayer.new()
+		player.name = "TileStep%d" % variant
+		player.stream = tile_step_sound(variant)
+		player.volume_db = -9.5
+		add_child(player)
+		tile_players.append(player)
+
+func play_tile_step(_center: Vector3,_forward: Vector3):
+	if tile_players.is_empty():
+		return
+	var player = tile_players[tile_step_index % tile_players.size()]
+	player.pitch_scale = [1.0,0.97,1.04,0.99,1.02][tile_step_index % 5]
+	player.play()
+	tile_step_index += 1
+
+func tile_step_sound(variant: int) -> AudioStreamWAV:
+	var source = RandomNumberGenerator.new()
+	source.seed = 72019+variant*97
+	var count = int(TILE_RATE*0.44)
+	var dry = PackedFloat32Array()
+	dry.resize(count)
+	var data = PackedByteArray()
+	data.resize(count*2)
+	var low = 0.0
+	var heel_pitch = 1.0+0.035*(variant-2)
+	var sole_delay = 0.054+variant*0.004
+	for i in count:
+		var t = float(i)/TILE_RATE
+		var noise = source.randf_range(-1.0,1.0)
+		low = lerpf(low,noise,0.18)
+		var high = noise-low
+		# Short hard heel contact: woody low body with several quickly damped
+		# high resonances and a textured transient rather than a sustained tone.
+		var heel = 0.34*high*exp(-t*360.0)
+		heel += 0.25*sin(TAU*760.0*heel_pitch*t)*exp(-t*86.0)
+		heel += 0.20*sin(TAU*1540.0*heel_pitch*t)*exp(-t*155.0)
+		heel += 0.12*sin(TAU*2470.0*heel_pitch*t)*exp(-t*236.0)
+		heel += 0.20*sin(TAU*245.0*heel_pitch*t)*exp(-t*70.0)
+		heel *= smoothstep(0.0,0.0008,t)
+		var u = t-sole_delay
+		var sole = 0.0
+		if u >= 0.0:
+			sole = (0.20*low+0.10*high+0.14*sin(TAU*430.0*u))*exp(-u*82.0)*smoothstep(0.0,0.0015,u)
+		dry[i] = heel+sole
+	# Several faint irregular reflections, rolled off to keep heels clear.
+	var delays = [int(TILE_RATE*0.035),int(TILE_RATE*0.071),int(TILE_RATE*0.116),int(TILE_RATE*0.161),int(TILE_RATE*0.231)]
+	var gains = [0.19,0.13,0.10,0.055,0.028]
+	var reflected = 0.0
+	for i in count:
+		var echo = 0.0
+		for j in delays.size():
+			if i>=delays[j]:
+				echo += dry[i-delays[j]]*gains[j]
+		reflected = lerpf(reflected,echo,0.28)
+		var sample = (dry[i]+reflected)*1.28*(1.0-smoothstep(0.34,0.44,float(i)/TILE_RATE))
+		data.encode_s16(i*2,int(clampf(sample,-0.92,0.92)*32767.0))
+	var clip = AudioStreamWAV.new()
+	clip.format = AudioStreamWAV.FORMAT_16_BITS
+	clip.mix_rate = TILE_RATE
+	clip.stereo = false
+	clip.data = data
+	return clip
