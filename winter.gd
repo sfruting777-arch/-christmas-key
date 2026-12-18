@@ -406,8 +406,11 @@ func _ready():
 		encounter.setup(self,hud)
 		falls.setup(self,nearby,trunk,shader)
 
+func gift_controls_locked() -> bool:
+	return falls.entered and falls.glade.chest != null and falls.glade.chest.blocks_player()
+
 func draw_pad():
-	if falls.locked or (encounter != null and encounter.active):
+	if falls.locked or gift_controls_locked() or (encounter != null and encounter.active):
 		return
 	var p = base if left >= 0 else Vector2(165,hud.size.y-145)
 	hud.draw_circle(p,82,Color(0.04,0.1,0.2,0.32))
@@ -415,6 +418,8 @@ func draw_pad():
 	hud.draw_circle(p+stick*62,30,Color(1,0.94,0.83,0.82))
 
 func _input(e):
+	if gift_controls_locked():
+		return
 	if speed_panel != null and speed_panel.captures(e):
 		return
 	if falls.entered and falls.glade.chest != null and e is InputEventScreenTouch and e.pressed:
@@ -455,7 +460,7 @@ func _process(dt):
 	if falls.entered:
 		falls.advance_life(dt)
 	if speed_panel != null:
-		speed_panel.visible = not falls.locked and not (encounter != null and encounter.active)
+		speed_panel.visible = not falls.locked and not gift_controls_locked() and not (encounter != null and encounter.active)
 	if not falls.entered:
 		powder_fall(dt)
 	var move = (stick+Input.get_vector("ui_left","ui_right","ui_up","ui_down")).limit_length()
@@ -467,7 +472,7 @@ func _process(dt):
 			falls.advance(dt)
 		elif encounter != null and encounter.active:
 			encounter.advance(dt)
-		else:
+		elif not gift_controls_locked():
 			update_princess(move,dt)
 			if falls.entered:
 				falls.near_mouse(dt)
@@ -492,7 +497,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   86      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "WINTER   /   87      %d FPS" % Engine.get_frames_per_second()
 
 
 func update_princess(move: Vector2,dt: float):

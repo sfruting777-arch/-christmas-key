@@ -7,6 +7,11 @@ var marker: Button
 var opened := false
 var opening := false
 var age := 0.0
+var photo: Sprite3D
+var photo_view: Control
+var photo_seen := false
+var finale
+const PHOTO_TEXTURE = preload("res://gift_photo.jpg")
 const DURATION = 2.2
 
 func setup(w) -> bool:
@@ -30,11 +35,87 @@ func setup(w) -> bool:
 	marker.tooltip_text = 'Открыть сундук'
 	world.hud.add_child(marker)
 	marker.hide()
-	marker.pressed.connect(open_chest)
+	marker.pressed.connect(interact)
+	photo = Sprite3D.new()
+	photo.texture = PHOTO_TEXTURE
+	photo.pixel_size = 0.00032
+	photo.position = Vector3(0.0, 0.475, 0.025)
+	photo.rotation.x = -PI * 0.5
+	photo.shaded = true
+	add_child(photo)
+	photo.hide()
+	make_photo_view()
+	finale = preload("res://gift_finale.gd").new()
+	add_child(finale)
+	if not finale.setup(world, to_global(Vector3(0.0, 0.36, 0.0))):
+		push_warning("Could not load the Christmas finale props")
+		finale.queue_free()
+		finale = null
 	return true
 
 func captures(p: Vector2) -> bool:
 	return marker != null and marker.visible and marker.get_global_rect().has_point(p)
+
+func blocks_player() -> bool:
+	return photo_view.visible or (finale != null and finale.active)
+
+func interact():
+	if not opened:
+		open_chest()
+	elif not photo_seen:
+		marker.hide()
+		clear_touch()
+		world.princess.move_animation(0.0)
+		photo_view.show()
+	elif finale != null and not finale.complete and not finale.active:
+		marker.hide()
+		clear_touch()
+		world.princess.move_animation(0.0)
+		finale.start()
+
+func clear_touch():
+	world.left = -1
+	world.right = -1
+	world.stick = Vector2.ZERO
+	world.hud.queue_redraw()
+
+func make_photo_view():
+	var overlay := ColorRect.new()
+	overlay.color = Color(0.025, 0.038, 0.075, 0.89)
+	world.hud.add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	photo_view = overlay
+	var picture := TextureRect.new()
+	picture.texture = PHOTO_TEXTURE
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(picture)
+	picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	picture.set_anchor(SIDE_LEFT, 0.046, true)
+	picture.set_anchor(SIDE_TOP, 0.045, true)
+	picture.set_anchor(SIDE_RIGHT, 0.954, true)
+	picture.set_anchor(SIDE_BOTTOM, 0.853, true)
+	var close := Button.new()
+	close.text = "Положить фото"
+	close.add_theme_font_size_override("font_size", 27)
+	close.focus_mode = Control.FOCUS_NONE
+	overlay.add_child(close)
+	close.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	close.offset_left = -128
+	close.offset_right = 128
+	close.offset_top = -72
+	close.offset_bottom = -18
+	close.pressed.connect(close_photo)
+	overlay.hide()
+
+func close_photo():
+	photo_view.hide()
+	photo.hide()
+	photo_seen = true
+	if finale != null:
+		finale.jar.show()
+	clear_touch()
 
 func open_chest():
 	if opened or opening or not world.falls.recovered or world.falls.locked:
@@ -46,16 +127,21 @@ func open_chest():
 func advance(dt: float):
 	if not model or not marker:
 		return
+	if finale != null and finale.active:
+		finale.advance(dt)
+		return
+	if photo_view.visible:
+		return
 	if opening:
 		age = minf(DURATION,age+dt)
-		# Gentle hinge with a small ease at either end; the key stays with
-		# the princess and the contents are intentionally left for later.
 		lid.rotation.x = -deg_to_rad(68.)*smoothstep(0.,DURATION,age)
 		if age>=DURATION:
 			opening = false
 			opened = true
+			photo.show()
+			marker.tooltip_text = "Взять фото"
 		return
-	if opened or not world.falls.recovered or world.falls.locked:
+	if not world.falls.recovered or world.falls.locked or (photo_seen and (finale == null or finale.complete)):
 		marker.hide()
 		return
 	var anchor = global_position+Vector3.UP*.85
@@ -67,5 +153,7 @@ func advance(dt: float):
 	var bounds = Rect2(Vector2.ZERO,world.hud.size).grow(-marker.size.x*.46)
 	marker.visible = bounds.has_point(pixel)
 	if marker.visible:
+		if photo_seen:
+			marker.tooltip_text = "Взять подарок"
 		marker.position = pixel-marker.size*.5
 		marker.pulse(dt)
