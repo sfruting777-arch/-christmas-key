@@ -3,7 +3,7 @@ extends Node3D
 const HOLD_TIME := 4.0
 const LIFT_TIME := 1.15
 const FLIGHT_TIME := 1.55
-const SHOW_TIME := 10.8
+const SHOW_TIME := 12.1
 const RETURN_TIME := 0.85
 const HELD_SCALE := 0.23
 const COLORS := [Color("#ffce62"), Color("#ff6881"), Color("#84dfff"), Color("#c793ff"), Color("#fff4c7")]
@@ -29,11 +29,11 @@ var next_burst := 0
 const RAYS := 112
 const TRAIL_POINTS := 14
 const BURST_LIFE := 3.5
-const SPARK_COUNT := 7 * RAYS * TRAIL_POINTS
+const SPARK_COUNT := 9 * RAYS * TRAIL_POINTS
 var fireworks: MultiMeshInstance3D
 var sparks_multimesh: MultiMesh
 var firework_data: Array[Vector3] = []
-var burst_visible := [false, false, false, false, false, false, false]
+var burst_visible := [false, false, false, false, false, false, false, false, false]
 var custom_firework_sound := false
 var flash_light: OmniLight3D
 var active := false
@@ -121,6 +121,8 @@ func start():
 		Vector4(3.75, -3.1, 2.0, 3.1),
 		Vector4(4.80, 3.0, 2.0, 3.1),
 		Vector4(6.05, 0.0, 2.6, 5.3),
+		Vector4(7.1, -1.9, 2.6, 4.3),
+		Vector4(8.1, 1.8, 2.6, 4.7),
 	])
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 28731
@@ -269,7 +271,7 @@ func update_fireworks(time: float):
 		burst_visible[burst_index] = true
 		flash += exp(-t * 7.0)
 		var burst_center := launch_end + sideways * spec.y + high * spec.z
-		var tint: Color = [Color("#ffd16b"), Color("#ff688e"), Color("#7bdfff"), Color("#ffd67d"), Color("#ff81a4"), Color("#96dfff"), Color("#ffd46e")][burst_index]
+		var tint: Color = [Color("#ffd16b"), Color("#ff688e"), Color("#7bdfff"), Color("#ffd67d"), Color("#ff81a4"), Color("#96dfff"), Color("#ffd46e"), Color("#ffdc8e"), Color("#ffdc8e")][burst_index]
 		for ray in RAYS:
 			var d := firework_data[burst_index * RAYS + ray]
 			for point in TRAIL_POINTS:
@@ -279,11 +281,12 @@ func update_fireworks(time: float):
 					sparks_multimesh.set_instance_transform(index, Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO), Vector3.ZERO))
 					continue
 				var travel := (1.0 - exp(-elapsed * 1.20)) * spec.w
-				var gravity := elapsed * elapsed * (0.48 if burst_index == 0 or burst_index == 3 or burst_index == 6 else 0.28)
-				var p := burst_center + d * travel - Vector3.UP * gravity
+				var gravity := elapsed * elapsed * (0.48 if burst_index == 0 or burst_index == 3 or burst_index == 6 or burst_index >= 7 else 0.28)
+				var falling_axis := high if burst_index >= 7 else Vector3.UP
+				var p := burst_center + d * travel - falling_axis * gravity
 				# Each glowing quad spans the gap to its neighbour, forming an unbroken trail.
 				var earlier := maxf(0.0, elapsed - 0.08)
-				var previous := burst_center + d * ((1.0 - exp(-earlier * 1.20)) * spec.w) - Vector3.UP * earlier * earlier * (0.48 if burst_index == 0 or burst_index == 3 or burst_index == 6 else 0.28)
+				var previous := burst_center + d * ((1.0 - exp(-earlier * 1.20)) * spec.w) - falling_axis * earlier * earlier * (0.48 if burst_index == 0 or burst_index == 3 or burst_index == 6 or burst_index >= 7 else 0.28)
 				var view_axis := camera_sky.basis.z
 				var trail := p - previous
 				trail -= view_axis * trail.dot(view_axis)
@@ -293,7 +296,9 @@ func update_fireworks(time: float):
 				var tail_fade := pow(1.0 - float(point) / TRAIL_POINTS, 1.15)
 				var fade := 1.0 - smoothstep(1.8, BURST_LIFE, t)
 				var shimmer := 0.76 + 0.24 * sin(t * 21.0 + ray * 2.13 + point * 1.6)
-				var width := 0.11 + 0.11 * tail_fade
+				if burst_index >= 7:
+					shimmer = 0.75 + 0.25 * sin(t * 27.0 + ray * 2.13 + point * 1.6)
+				var width := (0.045 + 0.045 * tail_fade) if burst_index >= 7 else (0.11 + 0.11 * tail_fade)
 				var basis := Basis(across * width, along * (length * 1.5 + 0.08), view_axis)
 				sparks_multimesh.set_instance_transform(index, Transform3D(basis, (p + previous) * 0.5))
 				sparks_multimesh.set_instance_color(index, Color(tint, fade * shimmer * tail_fade))
