@@ -374,6 +374,65 @@ func update_travel_door():
 func door_captures(p: Vector2) -> bool:
 	return travel_door != null and travel_door.visible and travel_door.get_global_rect().has_point(p)
 
+func reset_shore_story():
+	# Recreate the key handoff and treasure sequence for the next visit.
+	recovered = false
+	clock = 0.0
+	marker.hide()
+	mouse.set_running(false)
+	mouse.position = world.point(-3.38, 8.87)
+	mouse.rotation.y = PI - 0.48
+	mouse.strapped = true
+	mouse.carried_key = key
+	mouse.harness.show()
+	key.reparent(mouse.back_mount, false)
+	key.position = mouse.KEY_HANG
+	key.rotation = Vector3(0, PI, 0)
+	key.scale = mouse.sling_scale
+	key.show()
+	mouse.update_harness(0.0)
+	mouse.look_back(0.9)
+	mouse.show()
+	glade.elapsed = 0.0
+	glade.opened = false
+	glade.daylight_blend = -1.0
+	glade.evening_blend = -1.0
+	var env: Environment = world.cam.environment
+	env.sky.sky_material.set_shader_parameter("evening", 0.0)
+	env.ambient_light_color = Color("9ebae6")
+	env.ambient_light_energy = 0.56
+	env.fog_depth_begin = 12.0
+	env.fog_light_color = Color("a9bfdc")
+	world.sun.light_energy = 1.12
+	for gate in glade.gates:
+		gate.rotation = Vector3.ZERO
+	glade.glade_music.stop()
+	glade.glade_music.stream_paused = false
+	glade.glade_music.gain = 0.0
+	if glade.chest != null:
+		var chest = glade.chest
+		chest.opened = false
+		chest.opening = false
+		chest.age = 0.0
+		chest.photo_seen = false
+		chest.lid.rotation.x = 0.0
+		chest.photo.hide()
+		chest.photo_view.hide()
+		chest.marker.hide()
+		chest.marker.tooltip_text = "Открыть сундук"
+		chest.replay_button.hide()
+		if chest.finale != null:
+			chest.finale.active = false
+			chest.finale.complete = false
+			chest.finale.age = 0.0
+			chest.finale.sound.stop()
+			chest.finale.jar.hide()
+			chest.finale.hands.hide()
+			chest.finale.fireworks.hide()
+			chest.finale.flash_light.light_energy = 0.0
+			chest.finale.canvas.queue_redraw()
+	world.princess.show()
+
 func switch_location():
 	if not visited_shore or locked:
 		return
@@ -436,10 +495,7 @@ func switch_location():
 		world.sun.light_energy = shore_sun_energy
 		if rush != null:
 			rush.stream_paused = false
-		if not recovered:
-			world.encounter.mouse.show()
-		if glade.chest != null and glade.chest.finale != null and glade.chest.finale.complete:
-			glade.chest.replay_button.show()
+		reset_shore_story()
 		world.princess.position = world.point(-1.45, 14.6)
 		world.orbit_yaw = -0.065
 	world.orbit_pitch = -0.245
