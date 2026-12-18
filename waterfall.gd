@@ -1,5 +1,9 @@
 extends "res://frozen_falls.gd"
 
+const KeyThanksSample = preload("res://princess_key_thanks_sample.gd")
+var key_thanks_voice: AudioStreamPlayer
+var key_thanks_in := -1.0
+
 enum Phase { FOREST, WHITEOUT, REVEAL, SHORE, RETURN, PASSAGE }
 var phase = Phase.FOREST
 var entered = false
@@ -48,6 +52,7 @@ var shore_sun_energy := 1.0
 
 func setup(w,firs: Array,trunk: Mesh,snow: ShaderMaterial):
 	world = w
+	setup_key_thanks_voice()
 	resources = [firs,trunk,snow]
 	veil = ColorRect.new()
 	veil.color = Color("c7deef")
@@ -322,6 +327,8 @@ func retrieve():
 		key_light.queue_free()
 		recovered = true
 		hero.finish_reach()
+		# The key is now owned by the princess; start the real-time delay here.
+		key_thanks_in = 1.5
 
 func water_sound() -> AudioStreamWAV:
 	# Blend overlapping tails of the filtered noise to avoid a click at the loop point.
@@ -382,6 +389,7 @@ func door_captures(p: Vector2) -> bool:
 	return travel_door != null and travel_door.visible and travel_door.get_global_rect().has_point(p)
 
 func reset_shore_story():
+	reset_key_thanks()
 	# Recreate the key handoff and treasure sequence for the next visit.
 	recovered = false
 	clock = 0.0
@@ -450,6 +458,7 @@ func switch_location():
 	travel_door.hide()
 	world.princess_tracks.advance(5.0)
 	if entered:
+		reset_key_thanks()
 		shore_obstacles.assign(world.player_obstacles)
 		shore_features.assign(world.feature_obstacles)
 		shore_environment = world.cam.environment.duplicate(true)
@@ -515,6 +524,7 @@ func switch_location():
 	world.hud.queue_redraw()
 
 func advance_life(dt: float):
+	advance_key_thanks(dt)
 	# The waterfall stays audible on its side of the trail and fades out
 	# across its existing midpoint farther along the path.
 	if phase == Phase.SHORE and rush != null and not locked:
@@ -529,3 +539,26 @@ func advance_life(dt: float):
 		bear_den.advance(dt)
 	if penguin != null:
 		penguin.advance(dt)
+
+func setup_key_thanks_voice():
+	var clip := AudioStreamOggVorbis.load_from_buffer(Marshalls.base64_to_raw(KeyThanksSample.CLIP))
+	if clip != null:
+		key_thanks_voice = AudioStreamPlayer.new()
+		key_thanks_voice.name = "PrincessKeyThanks"
+		key_thanks_voice.stream = clip
+		key_thanks_voice.volume_db = -1.0
+		add_child(key_thanks_voice)
+
+func advance_key_thanks(dt: float):
+	if key_thanks_in < 0.0:
+		return
+	key_thanks_in -= dt
+	if key_thanks_in <= 0.0:
+		key_thanks_in = -1.0
+		if entered and recovered and is_instance_valid(key_thanks_voice):
+			key_thanks_voice.play()
+
+func reset_key_thanks():
+	key_thanks_in = -1.0
+	if is_instance_valid(key_thanks_voice):
+		key_thanks_voice.stop()
