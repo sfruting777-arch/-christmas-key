@@ -53,7 +53,7 @@ func setup(w) -> bool:
 			var fur := original.duplicate() as BaseMaterial3D
 			fur.emission_enabled = true
 			fur.emission = Color(0.65, 0.68, 0.72)
-			fur.emission_energy_multiplier = 0.48
+			fur.emission_energy_multiplier = 0.18
 			fur.emission_texture = fur.albedo_texture
 			mesh.set_surface_override_material(surface, fur)
 	place()
