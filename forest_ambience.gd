@@ -2,30 +2,19 @@ extends Node3D
 
 const Samples = preload("res://forest_ambience_samples.gd")
 var world
-var wind: AudioStreamPlayer
 var calls: AudioStreamPlayer3D
 var birds: Array[AudioStreamOggVorbis] = []
 var peckers: Array[AudioStreamOggVorbis] = []
 var rng := RandomNumberGenerator.new()
-var wind_started := false
-var bird_in := 17.0
+var bird_in := 14.0
 var pecker_in := 10.0
 var since_voice := 2.0
-var wind_phase := 0.0
 var last_bird := -1
 var last_pecker := -1
 
 func setup(owner_world):
 	world = owner_world
 	rng.randomize()
-	wind = AudioStreamPlayer.new()
-	wind.name = "ForestBreeze"
-	add_child(wind)
-	var breeze := decode(Samples.WIND)
-	if breeze != null:
-		breeze.loop = true
-		wind.stream = breeze
-	wind.volume_db = -60.0
 	calls = AudioStreamPlayer3D.new()
 	calls.name = "DistantWildlife"
 	calls.unit_size = 7.0
@@ -47,19 +36,11 @@ func decode(encoded: String) -> AudioStreamOggVorbis:
 func _process(dt: float):
 	if not world.loading_complete or get_tree().root.has_node("WinterTransition"):
 		return
-	if not wind_started:
-		wind_started = true
-		if wind.stream != null:
-			wind.play()
-	wind_phase += dt
 	var speaking: bool = is_instance_valid(world.forest_intro_voice) and world.forest_intro_voice.playing
-	var breeze_level := -13.0 + 1.5 * sin(wind_phase * 0.37)
 	if speaking:
-		breeze_level -= 8.0
 		since_voice = 0.0
 	else:
 		since_voice += dt
-	wind.volume_db = lerpf(wind.volume_db, breeze_level, 1.0 - exp(-2.0 * dt))
 	if not world.princess_ready:
 		return
 	bird_in -= dt
@@ -72,7 +53,7 @@ func _process(dt: float):
 		pecker_in = rng.randf_range(9.0, 11.0)
 	elif bird_in <= 0.0 and not birds.is_empty():
 		last_bird = play_call(birds, last_bird, -9.0)
-		bird_in = rng.randf_range(20.0, 36.0)
+		bird_in = rng.randf_range(10.0, 17.0)
 
 func play_call(streams: Array[AudioStreamOggVorbis], previous: int, level: float) -> int:
 	var i := rng.randi_range(0, streams.size() - 1)
