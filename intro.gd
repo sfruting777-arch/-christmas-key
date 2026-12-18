@@ -1,6 +1,9 @@
 extends Node3D
 
-const DOOR_Z = -7.0
+const DOOR_Z = -17.5
+const ROOM_BACK = 5.8
+const ROOM_LENGTH = ROOM_BACK - DOOR_Z
+const ROOM_CENTER = (ROOM_BACK + DOOR_Z) * 0.5
 const OPEN_DISTANCE = 1.65
 const WALK_LIMIT = DOOR_Z + 0.52
 const Princess = preload("res://princess.gd")
@@ -21,6 +24,11 @@ var right_touch = -1
 var yaw = 0.0
 var pitch = -0.12
 var camera_target = Vector3(0,1.15,0)
+var table_bounds: Array[Rect2] = []
+var candle_lights: Array[OmniLight3D] = []
+var flames: Array[Node3D] = []
+var candle_clock = 0.0
+var guide_light: OmniLight3D
 
 func _ready():
 	var world = WorldEnvironment.new()
@@ -28,8 +36,8 @@ func _ready():
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("11151d")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("8d9ab8")
-	env.ambient_light_energy = 0.26
+	env.ambient_light_color = Color("979eb0")
+	env.ambient_light_energy = 0.13
 	world.environment = env
 	add_child(world)
 	build_room()
@@ -82,12 +90,12 @@ void fragment() {
 	float x = q.x / 1.15 + mod(floor(z),2.0)*0.5;
 	vec2 tile = vec2(x,z);
 	vec2 edge = min(fract(tile),1.0-fract(tile));
-	float grout = smoothstep(0.008,0.025,min(edge.x,edge.y));
+	float grout = smoothstep(0.009,0.022,min(edge.x,edge.y)+(noise2(q*18.0)-0.5)*0.013);
 	float m = noise2(q*5.0)*0.55+noise2(q*23.0)*0.3+noise2(q*78.0)*0.15;
 	float grain = hash(floor(tile));
-	ALBEDO = mix(vec3(0.055,0.050,0.047),vec3(0.21,0.19,0.18)*(0.75+0.3*grain+0.26*m),grout);
+	ALBEDO = mix(vec3(0.078,0.069,0.060),vec3(0.15,0.13,0.115)*(0.70+0.42*grain+0.43*m),grout);
 	ROUGHNESS = mix(0.87,0.58,grout);
-	float distance_z = max(p.z+7.0,0.0);
+	float distance_z = max(p.z+17.5,0.0);
 	float width = 0.7+distance_z*0.35;
 	float warmth = exp(-pow(p.x/width,2.0)*2.1)*exp(-distance_z*0.83);
 	EMISSION = vec3(0.32,0.13,0.025)*warmth*(0.7+0.3*m);
@@ -127,7 +135,7 @@ func lamp(pos: Vector3, color: Color, energy: float, reach: float, shadows: bool
 	return light
 
 func build_room():
-	var wall = material(Color("3e3a39"),0.91)
+	var wall = old_wall()
 	var trim = material(Color("50473e"),0.77)
 	var dark = material(Color("28242a"),0.9)
 	var brass = material(Color("b28b52"),0.35,0.62)
@@ -137,13 +145,13 @@ func build_room():
 	glow.emission_enabled = true
 	glow.emission = Color("ffc16a")
 	glow.emission_energy_multiplier = 2.5
-	box(self,Vector3(8.4,0.16,13.4),Vector3(0,-0.08,-0.8),stone())
-	box(self,Vector3(8.5,0.22,13.4),Vector3(0,4.7,-0.8),dark)
+	box(self,Vector3(8.4,0.16,ROOM_LENGTH+0.45),Vector3(0,-0.08,ROOM_CENTER),stone())
+	box(self,Vector3(8.5,0.22,ROOM_LENGTH+0.45),Vector3(0,4.7,ROOM_CENTER),dark)
 	for side in [-1.0,1.0]:
-		box(self,Vector3(0.3,4.7,13.2),Vector3(side*4.2,2.35,-0.8),wall)
+		box(self,Vector3(0.3,4.7,ROOM_LENGTH+0.3),Vector3(side*4.2,2.35,ROOM_CENTER),wall)
 		box(self,Vector3(3.3,4.7,0.34),Vector3(side*2.49,2.35,DOOR_Z-0.14),wall)
-		box(self,Vector3(0.12,0.24,13.0),Vector3(side*3.99,0.12,-0.8),trim)
-		for z in [-5.7,-1.8,2.1,5.3]:
+		box(self,Vector3(0.12,0.24,ROOM_LENGTH),Vector3(side*3.99,0.12,ROOM_CENTER),trim)
+		for z in [-16.2,-12.3,-8.4,-4.5,-0.6,3.3]:
 			box(self,Vector3(0.36,4.6,0.48),Vector3(side*3.89,2.3,z),trim)
 			box(self,Vector3(0.55,0.20,0.67),Vector3(side*3.83,0.11,z),dark)
 			box(self,Vector3(0.55,0.24,0.67),Vector3(side*3.83,4.42,z),dark)
@@ -183,10 +191,17 @@ func build_room():
 			var branch = box(door,Vector3(0.012,0.11,0.008),tip-Vector3(sin(theta),cos(theta),0)*0.05,brass)
 			branch.rotation.z=-theta
 
-	doorway_light = lamp(Vector3(0,0.35,DOOR_Z+0.25),Color("ffbf75"),1.6,4.5)
-	lamp(Vector3(0,2.85,DOOR_Z+1.8),Color("d9b58f"),0.54,5.1,true)
-	lamp(Vector3(-1.5,3.4,1.0),Color("a3b5da"),0.72,8.5,true)
-	lamp(Vector3(2.8,2.7,-3.0),Color("8997b9"),0.32,5.0)
+	doorway_light = lamp(Vector3(0,0.35,DOOR_Z+0.25),Color("ffbf75"),1.25,4.5)
+	lamp(Vector3(0,2.85,DOOR_Z+1.8),Color("d9b58f"),0.30,5.1,true)
+	lamp(Vector3(-1.5,3.4,1.0),Color("a3b5da"),0.30,6.5,true)
+	guide_light = lamp(Vector3(0,2.6,0.5),Color("a3b5da"),0.18,4.8)
+	build_table(Vector3(-3.14,0,-4.0),-1.0)
+	build_table(Vector3(3.14,0,-11.2),1.0)
+	for side in [-1.0,1.0]:
+		for z in [-15.0,-6.8,1.8]:
+			cobweb(Vector3(side*3.92,3.91,z),side)
+		cobweb(Vector3(side*3.88,1.0,-16.95),side)
+
 
 func build_hud():
 	var layer = CanvasLayer.new()
@@ -279,6 +294,13 @@ func touches_door(screen: Vector2) -> bool:
 	return Rect2(p-extent,extent*2).has_point(screen)
 
 func _process(dt):
+	candle_clock += dt
+	for i in candle_lights.size():
+		var flutter = sin(candle_clock*12.1+i*2.3)*0.035 + sin(candle_clock*5.7+i*1.8)*0.045
+		candle_lights[i].light_energy = 0.96 + flutter
+	for i in flames.size():
+		var flicker = sin(candle_clock*15.0+i*2.7)*0.065 + sin(candle_clock*9.7+i*0.9)*0.055
+		flames[i].scale = Vector3(1.0-flicker*0.4,1.0+flicker,1.0-flicker*0.4)
 	if opening or not player_ready:
 		return
 	var move = (stick+Input.get_vector("ui_left","ui_right","ui_up","ui_down")).limit_length()
@@ -287,6 +309,18 @@ func _process(dt):
 	princess.position += direction*Princess.WALK_SPEED*dt
 	princess.position.x = clampf(princess.position.x,-3.45,3.45)
 	princess.position.z = clampf(princess.position.z,WALK_LIMIT,1.8)
+	var target_xz = Vector2(princess.position.x,princess.position.z)
+	for bounds in table_bounds:
+		if bounds.has_point(target_xz):
+			if not bounds.has_point(Vector2(previous.x,target_xz.y)):
+				target_xz.x = previous.x
+			elif not bounds.has_point(Vector2(target_xz.x,previous.z)):
+				target_xz.y = previous.z
+			else:
+				target_xz = Vector2(previous.x,previous.z)
+	princess.position.x = target_xz.x
+	princess.position.z = target_xz.y
+	guide_light.position = princess.position + Vector3(0,2.6,0.45)
 	if direction.length_squared()>0.0025:
 		princess.rotation.y=lerp_angle(princess.rotation.y,atan2(direction.x,direction.z),1.0-exp(-12.0*dt))
 	princess.move_animation(princess.position.distance_to(previous)/maxf(dt,0.001))
@@ -329,5 +363,189 @@ func open_door():
 		opening = false
 		fade.color.a=0.0
 		door.rotation.y=0.0
-		doorway_light.light_energy=1.6
+		doorway_light.light_energy=1.25
 		princess.position=Vector3(0,0,WALK_LIMIT)
+
+func old_wall() -> ShaderMaterial:
+	var shader = Shader.new()
+	shader.code = """
+shader_type spatial;
+varying vec3 p;
+varying vec3 n;
+void vertex(){
+	p = (MODEL_MATRIX * vec4(VERTEX,1.0)).xyz;
+	n = MODEL_NORMAL_MATRIX * NORMAL;
+}
+float h(vec2 a){ return fract(sin(dot(a,vec2(127.1,311.7)))*43758.5453); }
+float ns(vec2 a){
+	vec2 i=floor(a),f=fract(a); f=f*f*(3.0-2.0*f);
+	return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);
+}
+void fragment(){
+	vec2 q=vec2(abs(n.x)>0.5 ? p.z : p.x,p.y);
+	vec2 v=vec2(q.x/0.96+mod(floor(q.y/0.46),2.0)*0.5,q.y/0.46);
+	vec2 edge=min(fract(v),1.0-fract(v));
+	float mortar=smoothstep(0.011,0.04,min(edge.x,edge.y)+(ns(q*15.0)-0.5)*0.022);
+	float grain=ns(q*7.0)*0.6+ns(q*44.0)*0.4;
+	ALBEDO=mix(vec3(0.058,0.048,0.043),vec3(0.15,0.13,0.112)*(0.63+0.28*h(floor(v))+0.42*grain),mortar);
+	ROUGHNESS=0.92;
+}
+"""
+	var mat = ShaderMaterial.new()
+	mat.shader = shader
+	return mat
+
+func cylinder(parent: Node3D, pos: Vector3, top: float, bottom: float, height: float, mat: Material) -> MeshInstance3D:
+	var shape = CylinderMesh.new()
+	shape.top_radius = top
+	shape.bottom_radius = bottom
+	shape.height = height
+	shape.radial_segments = 12
+	var mesh = MeshInstance3D.new()
+	mesh.mesh = shape
+	mesh.material_override = mat
+	parent.add_child(mesh)
+	mesh.position = pos
+	return mesh
+
+func oval(parent: Node3D, pos: Vector3, size: Vector3, mat: Material) -> MeshInstance3D:
+	var shape = SphereMesh.new()
+	shape.radial_segments = 12
+	shape.rings = 8
+	var mesh = MeshInstance3D.new()
+	mesh.mesh = shape
+	mesh.material_override = mat
+	parent.add_child(mesh)
+	mesh.position = pos
+	mesh.scale = size
+	return mesh
+
+func build_table(pos: Vector3, side: float):
+	var table = Node3D.new()
+	add_child(table)
+	table.position = pos
+	var oak = material(Color("382519"),0.69)
+	var carved = material(Color("543723"),0.72)
+	var metal = material(Color("9e7440"),0.46,0.50)
+	box(table,Vector3(1.12,0.11,2.20),Vector3(0,0.86,0),oak)
+	box(table,Vector3(1.02,0.16,2.08),Vector3(0,0.74,0),carved)
+	box(table,Vector3(1.13,0.035,2.22),Vector3(0,0.82,0),carved)
+	for x in [-0.43,0.43]:
+		for z in [-0.90,0.90]:
+			cylinder(table,Vector3(x,0.36,z),0.065,0.09,0.70,oak)
+			oval(table,Vector3(x,0.63,z),Vector3(0.17,0.20,0.17),carved)
+			oval(table,Vector3(x,0.12,z),Vector3(0.19,0.13,0.19),carved)
+	box(table,Vector3(0.09,0.08,1.85),Vector3(-0.40,0.21,0),oak)
+	box(table,Vector3(0.09,0.08,1.85),Vector3(0.40,0.21,0),oak)
+	table_bounds.append(Rect2(pos.x-0.80,pos.z-1.34,1.60,2.68))
+	# Leather-bound volumes, visibly separate covers and aged pages.
+	var colors = [Color("693c30"),Color("465044"),Color("49384c"),Color("6a4c30")]
+	for i in 3:
+		book(table,Vector3(-0.03,0.93+i*0.092,0.52),0.15*i-0.16,colors[i],0.34-i*0.025,0.47-i*0.02)
+	book(table,Vector3(-side*0.29,0.93,-0.50),-0.32*side,colors[3],0.28,0.40)
+	# A small folded parchment beside the books.
+	var parchment = material(Color("ad986d"),0.91)
+	var sheet = box(table,Vector3(0.28,0.012,0.38),Vector3(-side*0.29,0.93,0.04),parchment)
+	sheet.rotation.y = side*0.33
+	for i in 3:
+		var ink = box(sheet,Vector3(0.18-i*0.018,0.002,0.006),Vector3(0,0.008,-0.10+i*0.045),oak)
+		ink.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for c in [Vector3(side*0.31,0.92,-0.72),Vector3(side*0.28,0.92,-0.27),Vector3(side*0.36,0.92,0.22)]:
+		var index = flames.size()%3
+		candle(table,c,[0.23,0.36,0.18][index],metal)
+	var light = lamp(pos+Vector3(0,1.42,0),Color("ffc17b"),0.96,5.0,true)
+	candle_lights.append(light)
+
+func book(parent: Node3D, pos: Vector3, angle: float, color: Color, w: float, d: float):
+	var volume = Node3D.new()
+	parent.add_child(volume)
+	volume.position = pos
+	volume.rotation.y = angle
+	var leather = material(color,0.83)
+	var paper = material(Color("a39475"),0.91)
+	var edge = material(Color("806b4e"),0.85)
+	var foil = material(Color("9a7746"),0.62,0.22)
+	box(volume,Vector3(w-0.02,0.064,d-0.025),Vector3(0,0.035,0),paper)
+	for y in [0.0,0.075]:
+		box(volume,Vector3(w,0.014,d),Vector3(0,y,0),leather)
+	box(volume,Vector3(0.032,0.085,d),Vector3(-w/2+0.012,0.039,0),leather)
+	for i in 4:
+		box(volume,Vector3(0.034,0.08,0.014),Vector3(-w/2+0.013,0.039,-d*0.36+i*d*0.24),foil)
+	for i in 3:
+		box(volume,Vector3(0.003,0.002,d-0.038),Vector3(w/2-0.006,0.02+0.013*i,0),edge)
+
+func candle(parent: Node3D,pos: Vector3,height: float, metal: Material):
+	var wax = material(Color("e0ca9d"),0.78)
+	var dark_wick = material(Color("33271e"),0.92)
+	cylinder(parent,pos+Vector3(0,0.014,0),0.083,0.094,0.028,metal)
+	cylinder(parent,pos+Vector3(0,0.044,0),0.054,0.038,0.045,metal)
+	cylinder(parent,pos+Vector3(0,height/2.0+0.064,0),0.036,0.045,height,wax)
+	for i in 3:
+		var a=i*2.4
+		oval(parent,pos+Vector3(cos(a)*0.034,height+0.015-i*0.029,sin(a)*0.034),Vector3(0.023,0.10-i*0.02,0.023),wax)
+	var tip=pos+Vector3(0,height+0.074,0)
+	cylinder(parent,tip,0.004,0.004,0.027,dark_wick)
+	var flame = Node3D.new()
+	parent.add_child(flame)
+	flame.position=tip+Vector3(0,0.044,0)
+	var amber=material(Color("ffb33e"),0.5)
+	amber.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	amber.emission_enabled=true
+	amber.emission=Color("ff922a")
+	amber.emission_energy_multiplier=2.0
+	var core=material(Color("fff1b3"),0.5)
+	core.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	core.emission_enabled=true
+	core.emission=Color("ffcf72")
+	core.emission_energy_multiplier=2.6
+	oval(flame,Vector3(0,0.009,0),Vector3(0.042,0.12,0.040),amber)
+	oval(flame,Vector3(0,-0.013,0),Vector3(0.028,0.071,0.027),core)
+	var quad = QuadMesh.new()
+	quad.size=Vector2(0.46,0.46)
+	var tex=GradientTexture2D.new()
+	tex.fill=GradientTexture2D.FILL_RADIAL
+	tex.fill_from=Vector2(0.5,0.5)
+	tex.fill_to=Vector2(1,0.5)
+	tex.gradient=Gradient.new()
+	tex.gradient.offsets=PackedFloat32Array([0,0.22,1])
+	tex.gradient.colors=PackedColorArray([Color(1,0.66,0.22,0.42),Color(1,0.45,0.12,0.16),Color(1,0.4,0.1,0)])
+	var halo=StandardMaterial3D.new()
+	halo.albedo_texture=tex
+	halo.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	halo.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	halo.blend_mode=BaseMaterial3D.BLEND_MODE_ADD
+	halo.billboard_mode=BaseMaterial3D.BILLBOARD_ENABLED
+	var sprite=MeshInstance3D.new()
+	sprite.mesh=quad
+	sprite.material_override=halo
+	sprite.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	flame.add_child(sprite)
+	flames.append(flame)
+
+func cobweb(origin: Vector3, side: float):
+	# Fine geometric threads in the corners, with a little sag between anchors.
+	var silk=material(Color("9d9a91"),0.94)
+	var web=ImmediateMesh.new()
+	web.surface_begin(Mesh.PRIMITIVE_LINES,silk)
+	var spokes: Array[Vector3]=[]
+	for i in 9:
+		var angle=PI*0.5*float(i)/8.0
+		var end=Vector3(-side*cos(angle)*0.55,-sin(angle)*0.66,(float(i)-4.0)*0.055)
+		spokes.append(end)
+		web.surface_add_vertex(Vector3.ZERO)
+		web.surface_add_vertex(end)
+	for ring in [0.23,0.43,0.65,0.86]:
+		for i in 8:
+			var a=spokes[i]*ring
+			var b=spokes[i+1]*ring
+			var m=(a+b)*0.5*0.94+Vector3(0,-0.012,0)
+			web.surface_add_vertex(a)
+			web.surface_add_vertex(m)
+			web.surface_add_vertex(m)
+			web.surface_add_vertex(b)
+	web.surface_end()
+	var node=MeshInstance3D.new()
+	node.mesh=web
+	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	node.position=origin
