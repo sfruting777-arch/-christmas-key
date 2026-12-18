@@ -1,6 +1,9 @@
 extends Node3D
 
 const SnowflakeJoystick = preload("res://snowflake_joystick.gd")
+const ForestIntroVoiceSample = preload("res://forest_intro_voice_sample.gd")
+var forest_intro_voice: AudioStreamPlayer
+var forest_intro_voice_started := false
 
 var cam = Camera3D.new()
 var sun = DirectionalLight3D.new()
@@ -445,6 +448,26 @@ func _ready():
 	loading_complete = true
 	if staged_loading:
 		set_process(true)
+	if princess_ready:
+		setup_forest_intro_voice()
+
+func setup_forest_intro_voice():
+	var stream = AudioStreamOggVorbis.load_from_buffer(Marshalls.base64_to_raw(ForestIntroVoiceSample.CLIP))
+	if stream == null:
+		return
+	forest_intro_voice = AudioStreamPlayer.new()
+	forest_intro_voice.name = "ForestIntroVoice"
+	forest_intro_voice.stream = stream
+	forest_intro_voice.volume_db = -1.0
+	add_child(forest_intro_voice)
+	# Start the countdown after the loading veil has completely faded away.
+	var transition = get_tree().root.get_node_or_null("WinterTransition")
+	if is_instance_valid(transition):
+		await transition.tree_exited
+	await get_tree().create_timer(3.0,false).timeout
+	if is_instance_valid(forest_intro_voice) and not forest_intro_voice_started and not falls.entered:
+		forest_intro_voice_started = true
+		forest_intro_voice.play()
 
 func gift_controls_locked() -> bool:
 	return falls.entered and falls.glade.chest != null and falls.glade.chest.blocks_player()
