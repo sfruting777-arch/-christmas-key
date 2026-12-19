@@ -39,7 +39,9 @@ func setup(w) -> bool:
 		if not animation.has_animation(key):
 			push_warning("Arctic fox animation missing: " + key)
 			return false
-	animation.get_animation("dog_walk").loop_mode = Animation.LOOP_LINEAR
+	var walk := animation.get_animation("dog_walk")
+	correct_right_hind_stride(walk)
+	walk.loop_mode = Animation.LOOP_LINEAR
 	animation.get_animation("fox_mon_xiaohuli_01_idle1").loop_mode = Animation.LOOP_NONE
 	animation.get_animation("fox_mon_xiaohuli_01_sit").loop_mode = Animation.LOOP_NONE
 	model.scale = Vector3.ONE * 0.73
@@ -115,3 +117,21 @@ func advance(dt: float, player: Vector3):
 		var names := ["dog_walk", "fox_mon_xiaohuli_01_sit", "dog_walk", "fox_mon_xiaohuli_01_idle1"]
 		animation.speed_scale = 0.72 if state == 0 or state == 2 else 1.0
 		animation.play(names[state], 0.35)
+
+# The imported dog walk lifts the fox's right hind paw much higher than
+# the left. Correct only the swing-phase hip pitch; keep contact frames,
+# timing, other legs and all non-walking clips intact.
+func correct_right_hind_stride(walk: Animation):
+	var pitch_degrees := PackedFloat32Array([14.599, 8.889, 4.745, 2.216, 0.881, 0.266, 0.013, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.964, 13.083, 14.599])
+	for track in range(walk.get_track_count()):
+		if walk.track_get_type(track) != Animation.TYPE_ROTATION_3D or not str(walk.track_get_path(track)).ends_with(":rearLeg.R_01"):
+			continue
+		for k in range(walk.track_get_key_count(track)):
+			var phase := clampf(walk.track_get_key_time(track, k) / walk.length, 0.0, 1.0) * float(pitch_degrees.size() - 1)
+			var a := mini(floori(phase), pitch_degrees.size() - 1)
+			var b := mini(a + 1, pitch_degrees.size() - 1)
+			var pitch := lerpf(pitch_degrees[a], pitch_degrees[b], phase - float(a))
+			if pitch > 0.001:
+				var original: Quaternion = walk.track_get_key_value(track, k)
+				walk.track_set_key_value(track, k, (original * Quaternion(Vector3.RIGHT, deg_to_rad(pitch))).normalized())
+		return
