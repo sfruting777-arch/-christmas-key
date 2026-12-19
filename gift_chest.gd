@@ -39,6 +39,7 @@ var photo_seen := false
 var finale
 const PHOTO_TEXTURE = preload("res://gift_photo.jpg")
 const DURATION = 2.2
+const INTERACT_RADIUS = 3.0
 
 func setup(w) -> bool:
 	world = w
@@ -81,7 +82,7 @@ func setup(w) -> bool:
 	return true
 
 func captures(p: Vector2) -> bool:
-	return (marker != null and marker.visible and marker.get_global_rect().has_point(p)) or (replay_button != null and replay_button.visible and replay_button.get_global_rect().has_point(p))
+	return (marker != null and marker.visible and marker.get_global_rect().has_point(p)) or (can_replay() and replay_button != null and replay_button.visible and replay_button.get_global_rect().has_point(p))
 
 func handle_photo_touch(p: Vector2) -> bool:
 	if not photo_view.visible:
@@ -123,8 +124,22 @@ func make_replay_button():
 	replay_button.pressed.connect(replay_finale)
 	replay_button.hide()
 
+func can_replay() -> bool:
+	if not is_visible_in_tree() or not is_instance_valid(finale) or not finale.complete or finale.active:
+		return false
+	if not is_instance_valid(photo_view) or photo_view.visible or not world.princess_ready:
+		return false
+	if not world.falls.entered or not world.falls.recovered or world.falls.locked:
+		return false
+	var offset = world.princess.global_position - global_position
+	return Vector2(offset.x, offset.z).length() <= INTERACT_RADIUS
+
+func update_replay_visibility():
+	if is_instance_valid(replay_button):
+		replay_button.visible = can_replay()
+
 func replay_finale():
-	if finale == null or finale.active:
+	if not can_replay():
 		return
 	replay_button.hide()
 	clear_touch()
@@ -185,8 +200,6 @@ func advance(dt: float):
 		return
 	if finale != null and finale.active:
 		finale.advance(dt)
-		if finale.complete:
-			replay_button.show()
 		return
 	if photo_view.visible:
 		return
@@ -204,7 +217,7 @@ func advance(dt: float):
 		return
 	var anchor = global_position+Vector3.UP*.85
 	var hero = world.princess.global_position
-	if Vector2(hero.x-anchor.x,hero.z-anchor.z).length()>3.0 or world.cam.is_position_behind(anchor):
+	if Vector2(hero.x-anchor.x,hero.z-anchor.z).length()>INTERACT_RADIUS or world.cam.is_position_behind(anchor):
 		marker.hide()
 		return
 	var pixel = world.cam.unproject_position(anchor)
