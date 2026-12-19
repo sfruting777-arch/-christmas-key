@@ -437,7 +437,7 @@ func _ready():
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(fps)
-	fps.position = Vector2(85,32)
+	fps.position = Vector2(28,32)
 	fps.add_theme_color_override("font_shadow_color",Color.BLACK)
 	fps.add_theme_font_size_override("font_size",22)
 	hud.draw.connect(draw_pad)
@@ -491,6 +491,7 @@ func _input(e):
 	if e is InputEventScreenTouch and e.pressed and falls.door_captures(e.position):
 		return
 	if speed_panel != null and speed_panel.captures(e):
+		get_viewport().set_input_as_handled()
 		return
 	if falls.entered and falls.glade.chest != null and e is InputEventScreenTouch and e.pressed:
 		if falls.glade.chest.captures(e.position):
@@ -559,6 +560,8 @@ func _process(dt):
 		p.y = ground(p.x,p.z)+1.7
 		footsteps.advance(Vector2(p.x-cam.position.x,p.z-cam.position.z).length())
 		cam.position = p
+	if is_instance_valid(falls.glade) and is_instance_valid(falls.glade.chest):
+		falls.glade.chest.update_replay_visibility()
 	var clock = Time.get_ticks_msec()*0.001
 	var m = flakes.multimesh
 	for i in m.instance_count:
@@ -569,7 +572,7 @@ func _process(dt):
 		tr.origin = cam.position+(p0-cam.position+Vector3(10,6,10)).posmodv(Vector3(20,12,20))-Vector3(10,6,10)
 		snow_transforms[i] = tr
 		m.set_instance_transform(i,tr)
-	fps.text = "WINTER   /   87      %d FPS" % Engine.get_frames_per_second()
+	fps.text = "%d FPS" % Engine.get_frames_per_second()
 
 
 func update_princess(move: Vector2,dt: float):
